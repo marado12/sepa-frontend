@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import CacheBanner from './CacheBanner'
 import { API, fechaCorta } from '../useCacheStatus'
 import { mejorPctPorDia } from '../misBancos'
+import { BancoInsignia } from './Insignias'
 
 function mensajeErrorUbicacion(err) {
   // 1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
@@ -165,9 +166,12 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
         <div className="mis-bancos">
           {misBancos.length > 0 ? (
             <>
-              <span className="mis-bancos-texto">
-                Tus bancos: {misBancos.map(b => b.banco_id).join(', ')}
-              </span>
+              <span className="mis-bancos-texto">Tus bancos:</span>
+              {misBancos.map(b => (
+                <span key={b.banco_id} className="mis-bancos-item">
+                  <BancoInsignia bancoId={b.banco_id} tam="xs" /> {b.banco_id}
+                </span>
+              ))}
               <button className="mis-bancos-link" onClick={onEditarBancos}>Cambiar</button>
             </>
           ) : (

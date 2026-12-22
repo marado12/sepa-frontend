@@ -5,6 +5,7 @@ import CacheBanner from './CacheBanner'
 import { API } from '../useCacheStatus'
 import EscanerCodigo from './EscanerCodigo'
 import { copiaEjemplo } from '../miLista'
+import { CadenaInsignia } from './Insignias'
 
 const UNIDADES = ['unidad', 'kg', 'gramos', 'litro', 'ml', 'pack']
 
@@ -150,7 +151,7 @@ function FilaSugerencia({ s }) {
           <span className="sug-supers">
             {visibles.map(([cadena, precio], i) => (
               <span key={cadena} className={`sug-super${i === 0 ? ' sug-super--barato' : ''}`}>
-                {cadena} {formatoPesos(precio)}
+                <CadenaInsignia cadena={cadena} tam="xs" /> {formatoPesos(precio)}
               </span>
             ))}
             {resto > 0 && <span className="sug-super sug-super--mas">+{resto}</span>}

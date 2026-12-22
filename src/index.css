@@ -1775,3 +1775,15 @@ body {
   background: var(--verde-light); font-size: 0.9rem;
 }
 .lista-ejemplo-aviso .btn-secondary { padding: 0.35rem 0.8rem; }
+
+/* ── 22/12: insignias de súper y bancos (siglas propias, no logos oficiales) ── */
+.insignia {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: Arial, Helvetica, sans-serif; font-weight: 800; letter-spacing: 0.02em;
+  border-radius: 6px; line-height: 1; flex-shrink: 0; white-space: nowrap;
+}
+.insignia--xs { font-size: 0.55rem; padding: 2px 4px; border-radius: 4px; }
+.insignia--sm { font-size: 0.65rem; padding: 3px 6px; margin-right: 0.35rem; }
+.insignia--lg { font-size: 0.72rem; width: 44px; height: 36px; border-radius: 8px; }
+.mis-bancos-item { display: inline-flex; align-items: center; gap: 0.25rem; }
+.mejor-dia-cadena, .sug-super { display: inline-flex; align-items: center; gap: 0.25rem; }
