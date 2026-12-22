@@ -6,8 +6,7 @@
  * Se abre desde el pie del inicio o con el link directo .../#privacidad
  */
 
-// Cambiar por el mail de contacto real antes de compartir la app.
-const MAIL_CONTACTO = '[PONER TU MAIL ACÁ]'
+const MAIL_CONTACTO = 'ruizsantiagoalejandro@gmail.com'
 const ACTUALIZADA = '22 de diciembre de 2026'
 
 export default function PrivacidadScreen({ onBack }) {
@@ -93,7 +92,7 @@ export default function PrivacidadScreen({ onBack }) {
         <h3>Contacto</h3>
         <p>
           Para cualquier pregunta, o para pedir que veamos o borremos un dato tuyo, escribinos
-          a {MAIL_CONTACTO}. En Argentina, la Agencia de Acceso a la Información Pública es el
+          a <a href={`mailto:${MAIL_CONTACTO}`}>{MAIL_CONTACTO}</a>. En Argentina, la Agencia de Acceso a la Información Pública es el
           organismo que controla la Ley 25.326 de Protección de Datos Personales y recibe
           reclamos si no te respondemos.
         </p>
