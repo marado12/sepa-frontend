@@ -4,7 +4,7 @@ import HomeScreen from './components/HomeScreen'
 import ResultsScreen from './components/ResultsScreen'
 import BasketScreen from './components/BasketScreen'
 import BancosScreen from './components/BancosScreen'
-import { useCacheStatus } from './useCacheStatus'
+import { useCacheStatus, API } from './useCacheStatus'
 import './index.css'
 
 posthog.init('phc_uEmS3FzSdncCKRCNPu82HChfR9mF77TKtPTThVVEuWt7', { api_host: 'https://eu.posthog.com' })
@@ -101,7 +101,7 @@ function metricasComparacion(data) {
 export default function App() {
   const [screen, setScreen] = useState('home') // home | loading | bancos | results | basket
   const [location, setLocation] = useState(null)
-  const [radioKm, setRadioKm] = useState(5)
+  const [radioKm, setRadioKm] = useState(3)
   const [canasta, setCanasta] = useState(null) // null = usar default del backend
   const [diaSeleccionado, setDiaSeleccionado] = useState(null) // null = día actual
   const [results, setResults] = useState(null)
@@ -109,8 +109,6 @@ export default function App() {
   const [error, setError] = useState(null)
   // Datos crudos del /api/comparar antes de aplicar promos (para la pantalla de bancos)
   const [pendingCompareData, setPendingCompareData] = useState(null)
-
-  const API = import.meta.env.VITE_API_URL || 'https://sepa-backend-bk88.onrender.com'
 
   // Estado del caché SEPA. Vive acá y baja por props para que haya un solo
   // poller contra /api/status, sin importar en qué pantalla esté el usuario.

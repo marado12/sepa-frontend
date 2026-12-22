@@ -364,6 +364,17 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
                   {nSupersOptimo > 0 && ` en ${nSupersOptimo} ${nSupersOptimo === 1 ? 'supermercado' : 'supermercados'}`}
                   {' · sin promos bancarias'}
                 </div>
+                {/* 22/12: el total repartido solo no dice si conviene ir a varios súper.
+                    `comparacion` es el mejor súper que tiene todo, con tu promo. */}
+                {optimo.comparacion && nSupersOptimo > 1 && (
+                  <div className="optimo-vs">
+                    {optimo.comparacion.ahorro_dividiendo === 0
+                      ? `Comprar todo en ${optimo.comparacion.cadena} sale lo mismo que dividir la compra.`
+                      : optimo.comparacion.conviene_dividir
+                      ? `Te ahorrás ${fmt(optimo.comparacion.ahorro_dividiendo)} frente a comprar todo en ${optimo.comparacion.cadena}${optimo.comparacion.reintegro > 0 ? ' con tu promo' : ''} (${fmt(optimo.comparacion.total_final)}).`
+                      : `Te conviene comprar todo en ${optimo.comparacion.cadena}${optimo.comparacion.reintegro > 0 ? ' con tu promo' : ''}: sale ${fmt(optimo.comparacion.total_final)}, ${fmt(-optimo.comparacion.ahorro_dividiendo)} menos que dividir la compra.`}
+                  </div>
+                )}
               </>
             )}
           </div>

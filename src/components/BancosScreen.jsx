@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
-
-const API = import.meta.env.VITE_API_URL || 'https://sepa-backend-bk88.onrender.com'
+import { API } from '../useCacheStatus'
 
 const DIA_LABELS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
 

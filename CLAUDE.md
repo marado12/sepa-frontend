@@ -39,7 +39,7 @@ src/
 
 ## Deuda técnica concreta
 
-**1. La URL del backend está repetida en tres archivos.**
+**1. ~~La URL del backend está repetida en tres archivos.~~ Resuelto el 22/12:** `App.jsx` y `BancosScreen.jsx` importan `API` de `useCacheStatus.js`, que es el único lugar donde se define. Lo de abajo queda como historia.
 
 ```
 App.jsx:113             const API = import.meta.env.VITE_API_URL || 'https://sepa-backend-bk88.onrender.com'
@@ -114,3 +114,8 @@ Hubo un período largo en que producción corría un commit de ~124 días atrás
 GitHub que nunca se habían desplegado. Si algo que "ya está hecho" no aparece en
 superahorro.vercel.app, **verificá primero qué commit tiene Vercel desplegado** antes de
 salir a buscar el bug.
+
+## 22/12: radio por defecto y comparación del óptimo
+
+- `radioKm` arranca en 3 km (antes 5), ítem 2.1 del roadmap.
+- La pestaña del óptimo muestra `optimo.comparacion` del backend (`_comparar_con_un_solo_super`): si dividir la compra ahorra frente al mejor súper que tiene todo con tu promo, o si conviene comprar todo en uno. Solo se muestra cuando el óptimo usa más de un súper.
