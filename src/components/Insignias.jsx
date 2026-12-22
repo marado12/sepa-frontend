@@ -3,7 +3,8 @@ import { useState } from 'react'
 /**
  * 22/12: insignias propias para súper y bancos.
  *
- * Súper: siglas sobre el color de cada marca, dibujadas acá (no son logos oficiales).
+ * Súper (22/12, 5ta vuelta, decisión de Santiago): logo oficial, el ícono del sitio
+ * de cada cadena, igual que los bancos. Si no carga, siglas sobre el color de la marca.
  *
  * Bancos (22/12, 4ta vuelta, decisión de Santiago): miniatura oficial de cada banco,
  * que es el ícono (favicon) de su propio sitio, pedido por dominio al servicio de
@@ -100,8 +101,32 @@ function Insignia({ nombre, tabla, tam = 'sm', className = '' }) {
 }
 
 /** Insignia de un supermercado. `tam`: 'xs' | 'sm' | 'lg'. */
+// Sitio de cada cadena (el mismo que usa la fuente de precios). Revisado el 22/12: las
+// siete devuelven su ícono.
+export const DOMINIOS_CADENAS = {
+  'Jumbo':      'www.jumbo.com.ar',
+  'Disco':      'www.disco.com.ar',
+  'Vea':        'www.vea.com.ar',
+  'Coto':       'www.coto.com.ar',
+  'Día':        'diaonline.supermercadosdia.com.ar',
+  'Carrefour':  'www.carrefour.com.ar',
+  'Chango Más': 'www.masonline.com.ar',
+}
+
 export function CadenaInsignia({ cadena, tam = 'sm' }) {
-  return <Insignia nombre={cadena} tabla={CADENAS} tam={tam} />
+  const [fallo, setFallo] = useState(false)
+  const dominio = DOMINIOS_CADENAS[cadena]
+  if (!dominio || fallo) return <Insignia nombre={cadena} tabla={CADENAS} tam={tam} />
+  return (
+    <img
+      className={`banco-logo banco-logo--${tam}`}
+      src={urlLogo(dominio)}
+      alt=""
+      title={cadena}
+      referrerPolicy="no-referrer"
+      onError={() => setFallo(true)}
+    />
+  )
 }
 
 /** Logo de un banco o billetera, por su id de /api/bancos. Sin logo, la insignia con siglas. */

@@ -1761,7 +1761,8 @@ body {
 .mejor-dia-nota { margin: 0.6rem 0 0; font-size: 0.8rem; opacity: 0.7; }
 .mejor-dia-reparto { margin: 0.4rem 0 0.6rem; font-size: 0.85rem; }
 .mejor-dia-reparto p { margin: 0.2rem 0; }
-.mejor-dia-cadena .insignia + .insignia { margin-left: 2px; }
+.mejor-dia-cadena .insignia + .insignia,
+.mejor-dia-cadena .banco-logo + .banco-logo { margin-left: 2px; }
 
 /* ── 22/12: lista de ejemplo ───────────────────────────────────────────── */
 .lista-ejemplo-aviso {
