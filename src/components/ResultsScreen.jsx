@@ -258,6 +258,11 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
       {/* 22/12 (4ta vuelta): con "Cualquier día", qué día se eligió */}
       <DiaElegido results={results} tieneBancos={tieneBancos} onElegirBancos={onRecompare} />
 
+      {/* 22/12: qué día de la semana conviene con los bancos del usuario.
+          5ta vuelta: arriba de todo, pegado al día elegido (antes estaba debajo de los avisos). */}
+      <MejorDia mejorDia={results.mejor_dia} tieneBancos={tieneBancos} onElegirBancos={onRecompare}
+                abiertoAlInicio={!!results.cualquier_dia} />
+
       {/* El aviso de precios viejos va acá arriba, pegado a los precios. Abajo
           del todo ya existe la fecha en letra chica, pero cuando los datos son
           viejos el usuario tiene que enterarse ANTES de decidir dónde comprar. */}
@@ -315,10 +320,6 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
           </span>
         </div>
       )}
-
-      {/* 22/12: qué día de la semana conviene con los bancos del usuario */}
-      <MejorDia mejorDia={results.mejor_dia} tieneBancos={tieneBancos} onElegirBancos={onRecompare}
-                abiertoAlInicio={!!results.cualquier_dia} />
 
       <div className="tab-bar">
         <button
