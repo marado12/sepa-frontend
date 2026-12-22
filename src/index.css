@@ -817,6 +817,7 @@ body {
 }
 
 .add-row .add-input:last-child { flex: 1; }
+.add-row .add-input-unidad { flex: 1; min-width: 0; }
 
 .add-actions {
   display: flex;
