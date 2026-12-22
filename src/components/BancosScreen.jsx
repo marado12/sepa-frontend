@@ -12,7 +12,7 @@ const MEDIO_LABELS = {
   billetera: { label: 'Billetera', icon: '📱' },
 }
 
-// 22/12: marca de cada tarjeta. Algunas promos la piden (Cuenta DNI con Visa, Credicoop
+// 22/12: marca de cada tarjeta (4ta vuelta: se pueden marcar varias). Algunas promos la piden (Cuenta DNI con Visa, Credicoop
 // con Cabal, MODO por NFC solo Visa en varios bancos).
 const MARCA_LABELS = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', cabal: 'Cabal', maestro: 'Maestro' }
 const VIA_LABELS = { modo: 'con MODO', app: 'desde la app', tarjeta: 'con la tarjeta' }
@@ -67,18 +67,27 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
   const [seleccion, setSeleccion] = useState(() =>
     Object.fromEntries(iniciales.map(b => [b.banco_id, new Set((b.medios || []).map(normalizarMedio))]))
   ) // { [banco_id]: Set<medios> }
-  // 22/12: marca de la tarjeta por banco y medio, y quién no usa MODO.
+  // 22/12: marcas de las tarjetas por banco y medio, y quién no usa MODO.
+  // 4ta vuelta: varias marcas por medio (una Visa y una Mastercard de crédito del mismo banco).
   const [marcas, setMarcas] = useState(() =>
-    Object.fromEntries(iniciales.map(b => [b.banco_id,
-      Object.fromEntries((b.tarjetas || []).filter(t => t.marca).map(t => [t.tipo, t.marca]))]))
-  ) // { [banco_id]: { debito: 'visa', credito: 'mastercard' } }
+    Object.fromEntries(iniciales.map(b => {
+      const porTipo = {}
+      for (const t of b.tarjetas || []) {
+        if (!t.marca) continue
+        porTipo[t.tipo] = [...new Set([...(porTipo[t.tipo] || []), t.marca])]
+      }
+      return [b.banco_id, porTipo]
+    }))
+  ) // { [banco_id]: { debito: ['visa'], credito: ['visa', 'mastercard'] } }
   const [sinModo, setSinModo] = useState(() =>
     new Set(iniciales.filter(b => b.usa_modo === false).map(b => b.banco_id)))
   const [recordar, setRecordar] = useState(true)
   const [promosEstado, setPromosEstado] = useState(null)   // 22/12: si las promos vencieron
   const tieneGuardados = iniciales.length > 0
 
-  const dia = diaSeleccionado ?? (new Date().getDay() === 0 ? 6 : new Date().getDay() - 1)
+  // "Cualquier día" (o nada) → las promos se marcan contra hoy.
+  const dia = typeof diaSeleccionado === 'number' ? diaSeleccionado
+    : (new Date().getDay() === 0 ? 6 : new Date().getDay() - 1)
 
   useEffect(() => {
     const query = cadenas.length > 0 ? `?cadenas=${cadenas.join(',')}` : ''
@@ -112,9 +121,11 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
     })
   }
 
-  const setMarca = (bancoId, medio, marca) => setMarcas(prev => ({
-    ...prev, [bancoId]: { ...(prev[bancoId] || {}), [medio]: marca },
-  }))
+  const toggleMarca = (bancoId, medio, marca) => setMarcas(prev => {
+    const actuales = prev[bancoId]?.[medio] || []
+    const nuevas = actuales.includes(marca) ? actuales.filter(m => m !== marca) : [...actuales, marca]
+    return { ...prev, [bancoId]: { ...(prev[bancoId] || {}), [medio]: nuevas } }
+  })
 
   const toggleModo = bancoId => setSinModo(prev => {
     const next = new Set(prev)
@@ -128,8 +139,12 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
       return {
         banco_id,
         medios,
+        // Una entrada por tarjeta; sin marca elegida va una sola sin marca (no restringe).
         tarjetas: medios.filter(m => m === 'debito' || m === 'credito')
-          .map(tipo => ({ tipo, marca: marcas[banco_id]?.[tipo] || '' })),
+          .flatMap(tipo => {
+            const ms = marcas[banco_id]?.[tipo] || []
+            return ms.length ? ms.map(marca => ({ tipo, marca })) : [{ tipo, marca: '' }]
+          }),
         usa_modo: !sinModo.has(banco_id),
       }
     })
@@ -193,7 +208,7 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
                     onToggleMedio={(medio) => toggleMedio(banco.id, medio)}
                     onActivarConMedio={(medio) => setSeleccion(prev => ({ ...prev, [banco.id]: new Set([medio]) }))}
                     marcas={marcas[banco.id] || {}}
-                    onMarca={(medio, marca) => setMarca(banco.id, medio, marca)}
+                    onMarca={(medio, marca) => toggleMarca(banco.id, medio, marca)}
                     usaModo={!sinModo.has(banco.id)}
                     onToggleModo={() => toggleModo(banco.id)}
                   />
@@ -214,7 +229,7 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
                     onToggleMedio={(medio) => toggleMedio(banco.id, medio)}
                     onActivarConMedio={(medio) => setSeleccion(prev => ({ ...prev, [banco.id]: new Set([medio]) }))}
                     marcas={marcas[banco.id] || {}}
-                    onMarca={(medio, marca) => setMarca(banco.id, medio, marca)}
+                    onMarca={(medio, marca) => toggleMarca(banco.id, medio, marca)}
                     usaModo={!sinModo.has(banco.id)}
                     onToggleModo={() => toggleModo(banco.id)}
                   />
@@ -326,13 +341,24 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
       {estaSeleccionado && marcasBanco.length > 0 && ['debito', 'credito']
         .filter(m => mediosSeleccionados.has(m))
         .map(m => (
-          <label key={m} className="banco-marca" onClick={e => e.stopPropagation()}>
-            Tu tarjeta de {MEDIO_CORTO[m]}:{' '}
-            <select value={marcas[m] || ''} onChange={e => onMarca?.(m, e.target.value)}>
-              <option value="">No sé / no importa</option>
-              {marcasBanco.map(mc => <option key={mc} value={mc}>{MARCA_LABELS[mc] || mc}</option>)}
-            </select>
-          </label>
+          <div key={m} className="banco-marca" onClick={e => e.stopPropagation()}>
+            <span>Tus tarjetas de {MEDIO_CORTO[m]}:</span>
+            <div className="banco-marca-chips">
+              {marcasBanco.map(mc => {
+                const activa = (marcas[m] || []).includes(mc)
+                return (
+                  <button key={mc} type="button"
+                    className={`medio-chip${activa ? ' medio-chip-active' : ''}`}
+                    onClick={() => onMarca?.(m, mc)}>
+                    {activa ? '✓ ' : ''}{MARCA_LABELS[mc] || mc}
+                  </button>
+                )
+              })}
+            </div>
+            {!(marcas[m] || []).length && (
+              <span className="banco-marca-hint">Si no marcás ninguna, contamos todas las promos de {MEDIO_CORTO[m]}.</span>
+            )}
+          </div>
         ))}
       {estaSeleccionado && banco.modo && (
         <label className="banco-modo" onClick={e => e.stopPropagation()}>

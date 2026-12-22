@@ -4,6 +4,7 @@ React 18 + Vite 5. Repo `marado12/sepa-frontend`, desplegado en **Vercel**.
 Producción: https://superahorro.vercel.app
 
 Leé primero el `CLAUDE.md` de la carpeta padre y `../CONTEXTO.md`.
+Cambios, decisiones e ideas pendientes desde el 22/12/2026: `docs/DECISIONES.md` del repo sepa-backend.
 
 ## Comandos
 

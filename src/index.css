@@ -1212,7 +1212,7 @@ body {
 }
 .dia-btn-label { font-weight: 600; font-size: 12px; }
 .dia-btn-fecha { color: #999; font-size: 10px; }
-.dia-btn-promo { font-size: 10px; color: #e65100; }
+.dia-btn-cualquiera .dia-btn-fecha { font-size: 10px; }
 
 .share-cadena-btn {
   background: none;
@@ -1846,10 +1846,22 @@ body {
   color: var(--text-3);
   margin: 0.35rem 0 0 0.25rem;
 }
-.banco-marca select {
-  font-size: 0.8rem;
-  padding: 0.15rem 0.3rem;
-  border-radius: 6px;
+.banco-marca-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+}
+.banco-marca-chips .medio-chip { padding: 0.25rem 0.6rem; font-size: 0.78rem; }
+.banco-marca-hint { display: block; font-size: 0.72rem; margin-top: 0.25rem; }
+/* 22/12 (4ta vuelta): aviso arriba de resultados con "cualquier día" */
+.dia-elegido {
+  background: var(--verde-light);
+  border: 1.5px solid var(--verde);
+  border-radius: 12px;
+  padding: 0.7rem 0.9rem;
+  margin: 0.6rem 0;
+  font-size: 0.92rem;
 }
 .promo-pill-medio {
   font-size: 0.72rem;
