@@ -1,9 +1,14 @@
+import { useState } from 'react'
+
 /**
  * 22/12: insignias propias para súper y bancos.
  *
- * NO son los logos oficiales: son siglas sobre el color de cada marca, dibujadas
- * acá. Los logos de terceros tienen derechos de marca y usarlos necesita permiso
- * de cada empresa; una sigla con un color identifica sin copiar el logo.
+ * Súper: siglas sobre el color de cada marca, dibujadas acá (no son logos oficiales).
+ *
+ * Bancos (22/12, 4ta vuelta, decisión de Santiago): miniatura oficial de cada banco,
+ * que es el ícono (favicon) de su propio sitio, pedido por dominio al servicio de
+ * íconos de Google. No se guarda ninguna imagen en el repo. Si no carga, queda la
+ * insignia con siglas. Son marcas de terceros: si la app se hace pública, revisar.
  */
 
 export const CADENAS = {
@@ -37,6 +42,29 @@ export const BANCOS = {
   'MODO':              { sigla: 'MODO',  fondo: '#00855F', texto: '#fff' },
 }
 
+// Sitio oficial de cada banco o billetera (su favicon es la miniatura). Revisado a mano
+// el 22/12: ICBC, Credicoop y Personal Pay no publican ícono (Google da un globo
+// genérico), así que siguen con siglas. Para sumar uno, probá antes
+// https://www.google.com/s2/favicons?domain=<dominio>&sz=64 en el navegador.
+export const DOMINIOS_BANCOS = {
+  'Banco Nación':      'bna.com.ar',
+  'Banco Provincia':   'bancoprovincia.com.ar',
+  'Banco Galicia':     'galicia.ar',
+  'Banco Macro':       'macro.com.ar',
+  'BBVA':              'bbva.com.ar',
+  'Banco Santander':   'santander.com.ar',
+  'Banco Supervielle': 'www.supervielle.com.ar',
+  'Mercado Pago':      'mercadopago.com.ar',
+  'Ualá':              'uala.com.ar',
+  'Naranja X':         'naranjax.com',
+  'Banco Ciudad':      'bancociudad.com.ar',
+  'Banco Patagonia':   'www.bancopatagonia.com.ar',
+  'Carrefour Banco':   'carrefourbanco.com.ar',
+  'MODO':              'modo.com.ar',
+}
+
+const urlLogo = dominio => `https://www.google.com/s2/favicons?domain=${dominio}&sz=64`
+
 function siglaDe(nombre) {
   return (nombre || '?').replace(/^Banco\s+/i, '').slice(0, 4).toUpperCase()
 }
@@ -60,7 +88,19 @@ export function CadenaInsignia({ cadena, tam = 'sm' }) {
   return <Insignia nombre={cadena} tabla={CADENAS} tam={tam} />
 }
 
-/** Insignia de un banco o billetera, por su id de /api/bancos. */
+/** Logo de un banco o billetera, por su id de /api/bancos. Sin logo, la insignia con siglas. */
 export function BancoInsignia({ bancoId, tam = 'lg' }) {
-  return <Insignia nombre={bancoId} tabla={BANCOS} tam={tam} />
+  const [fallo, setFallo] = useState(false)
+  const dominio = DOMINIOS_BANCOS[bancoId]
+  if (!dominio || fallo) return <Insignia nombre={bancoId} tabla={BANCOS} tam={tam} />
+  return (
+    <img
+      className={`banco-logo banco-logo--${tam}`}
+      src={urlLogo(dominio)}
+      alt=""
+      title={bancoId}
+      referrerPolicy="no-referrer"
+      onError={() => setFallo(true)}
+    />
+  )
 }
