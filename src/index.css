@@ -943,8 +943,6 @@ body {
 }
 
 .autocomplete-item--activo { background: var(--verde-light); }
-.autocomplete-item--generica { border-bottom: 1px solid var(--border); }
-.autocomplete-item--generica .autocomplete-nombre strong { font-weight: 600; }
 .autocomplete-item--cargando { color: var(--text-3); font-size: 12px; cursor: default; }
 
 /* 22/12: el producto de la canasta se edita tocándolo */
@@ -962,6 +960,61 @@ body {
 .basket-item-info--editable:hover .basket-item-name,
 .basket-item-info--editable:focus-visible .basket-item-name { color: var(--verde); }
 .basket-item-lapiz { margin-left: 0.35rem; font-size: 0.75rem; color: var(--text-3); }
+
+/* 22/12 (segunda vuelta): desplegable de sugerencias con foto, precio y súper */
+.basket-item-edit { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.autocomplete-list { max-height: min(60vh, 380px); padding: 4px; border-radius: 12px; }
+.sug-fila {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 10px;
+}
+.sug-fila + .sug-fila { margin-top: 2px; }
+.sug-fila--generica { grid-template-columns: 44px minmax(0, 1fr); border-bottom: none; background: var(--bg); }
+.sug-foto {
+  width: 44px; height: 44px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+.sug-foto--vacia, .sug-foto--generica {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem; background: var(--verde-light); border-color: transparent;
+}
+.sug-cuerpo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sug-nombre {
+  font-size: 0.88rem; line-height: 1.25; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sug-marca { font-size: 0.72rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.02em; }
+.sug-fila--generica .sug-marca { text-transform: none; letter-spacing: 0; color: var(--verde); }
+.sug-supers { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 1px; }
+.sug-super {
+  font-size: 0.7rem; color: var(--text-2);
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 999px; padding: 1px 7px; white-space: nowrap;
+}
+.sug-super--barato { color: var(--verde-dark); background: var(--verde-light); border-color: transparent; font-weight: 600; }
+.sug-super--mas { color: var(--text-3); }
+.sug-precio { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.sug-precio strong { font-size: 1rem; color: var(--verde-dark); white-space: nowrap; }
+.sug-precio-desde { font-size: 0.68rem; color: var(--text-3); }
+.sug-pie { padding: 0.45rem 0.6rem; font-size: 0.75rem; color: var(--text-3); list-style: none; }
+.sug-fila--esqueleto { cursor: default; grid-template-columns: 44px minmax(0, 1fr); }
+.esqueleto {
+  display: block;
+  background: linear-gradient(90deg, var(--border) 25%, var(--bg) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: esqueleto-brillo 1.2s ease-in-out infinite;
+  border-color: transparent;
+}
+.esqueleto-linea { height: 10px; border-radius: 5px; width: 85%; }
+.esqueleto-linea--corta { width: 45%; }
+@keyframes esqueleto-brillo { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
 /* Historial de canastas */
 .basket-historial-bar {

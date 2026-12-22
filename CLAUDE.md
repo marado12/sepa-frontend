@@ -132,3 +132,13 @@ salir a buscar el bug.
 - Enter en el nombre agrega el producto; Escape cierra el alta.
 - Ya no hay botón ✎ en cada fila: se edita tocando el producto, en el lugar. Enter guarda,
   Escape cancela, y abrir otro producto guarda el que estaba abierto.
+
+**Segunda vuelta (22/12):** la lista tardaba y solo mostraba "Cualquier…" unos segundos.
+- `useProductSearch` guarda lo ya buscado (`cacheSugerencias`) y, mientras pide un texto nuevo,
+  muestra al instante las sugerencias de un texto anterior que contengan todas las palabras.
+  Espera 200 ms (antes 350). Si el backend contesta `completo: false` (algún súper no llegó a
+  tiempo), vuelve a preguntar una vez a los 1,5 s.
+- `despertarBackend()` pega a `/` al abrir el alta o la edición, para que Render arranque antes.
+- Filas nuevas (`FilaSugerencia`): foto del producto, nombre en dos líneas, marca, el precio en
+  cada súper como píldoras (la más barata en verde) y "desde $X" a la derecha. Mientras busca,
+  filas esqueleto. En edición el formulario ocupa todo el ancho (`.basket-item-edit`).
