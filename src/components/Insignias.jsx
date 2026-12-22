@@ -42,7 +42,10 @@ export const BANCOS = {
   'MODO':              { sigla: 'MODO',  fondo: '#00855F', texto: '#fff' },
 }
 
-// Sitio oficial de cada banco o billetera (su favicon es la miniatura).
+// Sitio oficial de cada banco o billetera (su favicon es la miniatura). Revisado a mano
+// el 22/12: ICBC, Credicoop y Personal Pay no publican ícono (Google da un globo
+// genérico), así que siguen con siglas. Para sumar uno, probá antes
+// https://www.google.com/s2/favicons?domain=<dominio>&sz=64 en el navegador.
 export const DOMINIOS_BANCOS = {
   'Banco Nación':      'bna.com.ar',
   'Banco Provincia':   'bancoprovincia.com.ar',
@@ -53,11 +56,8 @@ export const DOMINIOS_BANCOS = {
   'Banco Supervielle': 'www.supervielle.com.ar',
   'Mercado Pago':      'mercadopago.com.ar',
   'Ualá':              'uala.com.ar',
-  'Personal Pay':      'personalpay.com.ar',
   'Naranja X':         'naranjax.com',
-  'ICBC':              'www.icbc.com.ar',
   'Banco Ciudad':      'bancociudad.com.ar',
-  'Banco Credicoop':   'www.bancocredicoop.coop',
   'Banco Patagonia':   'www.bancopatagonia.com.ar',
   'Carrefour Banco':   'carrefourbanco.com.ar',
   'MODO':              'modo.com.ar',
@@ -101,8 +101,6 @@ export function BancoInsignia({ bancoId, tam = 'lg' }) {
       title={bancoId}
       referrerPolicy="no-referrer"
       onError={() => setFallo(true)}
-      // Si el sitio no tiene ícono, Google devuelve un globo genérico de 16 px: siglas.
-      onLoad={e => { if (e.currentTarget.naturalWidth <= 16) setFallo(true) }}
     />
   )
 }
