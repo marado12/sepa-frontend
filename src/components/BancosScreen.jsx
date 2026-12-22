@@ -7,8 +7,19 @@ const DIA_LABELS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
 const MEDIO_LABELS = {
   credito:   { label: 'Crédito',   icon: '💳' },
   debito:    { label: 'Débito',    icon: '🟦' },
+  cuenta:    { label: 'Dinero en cuenta', icon: '📱' },
+  prepaga:   { label: 'Prepaga',   icon: '🎫' },
   billetera: { label: 'Billetera', icon: '📱' },
 }
+
+// 22/12: marca de cada tarjeta. Algunas promos la piden (Cuenta DNI con Visa, Credicoop
+// con Cabal, MODO por NFC solo Visa en varios bancos).
+const MARCA_LABELS = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', cabal: 'Cabal', maestro: 'Maestro' }
+const VIA_LABELS = { modo: 'con MODO', app: 'desde la app', tarjeta: 'con la tarjeta' }
+const MEDIO_CORTO = { debito: 'débito', credito: 'crédito', cuenta: 'dinero en cuenta', prepaga: 'prepaga' }
+
+/** Lo guardado antes decía "billetera"; ahora es "cuenta" (dinero en cuenta). */
+const normalizarMedio = m => (m === 'billetera' ? 'cuenta' : m)
 
 // 22/12: las insignias de bancos viven en Insignias.jsx (siglas propias, no logos
 // oficiales), compartidas con el inicio.
@@ -54,8 +65,15 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
   const [loading, setLoading] = useState(true)
   // 22/12: arranca con los bancos guardados del usuario, si tiene.
   const [seleccion, setSeleccion] = useState(() =>
-    Object.fromEntries(iniciales.map(b => [b.banco_id, new Set(b.medios || [])]))
+    Object.fromEntries(iniciales.map(b => [b.banco_id, new Set((b.medios || []).map(normalizarMedio))]))
   ) // { [banco_id]: Set<medios> }
+  // 22/12: marca de la tarjeta por banco y medio, y quién no usa MODO.
+  const [marcas, setMarcas] = useState(() =>
+    Object.fromEntries(iniciales.map(b => [b.banco_id,
+      Object.fromEntries((b.tarjetas || []).filter(t => t.marca).map(t => [t.tipo, t.marca]))]))
+  ) // { [banco_id]: { debito: 'visa', credito: 'mastercard' } }
+  const [sinModo, setSinModo] = useState(() =>
+    new Set(iniciales.filter(b => b.usa_modo === false).map(b => b.banco_id)))
   const [recordar, setRecordar] = useState(true)
   const tieneGuardados = iniciales.length > 0
 
@@ -93,11 +111,27 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
     })
   }
 
+  const setMarca = (bancoId, medio, marca) => setMarcas(prev => ({
+    ...prev, [bancoId]: { ...(prev[bancoId] || {}), [medio]: marca },
+  }))
+
+  const toggleModo = bancoId => setSinModo(prev => {
+    const next = new Set(prev)
+    if (next.has(bancoId)) next.delete(bancoId); else next.add(bancoId)
+    return next
+  })
+
   const handleAplicar = () => {
-    const bancosSeleccionados = Object.entries(seleccion).map(([banco_id, mediosSet]) => ({
-      banco_id,
-      medios: [...mediosSet],
-    }))
+    const bancosSeleccionados = Object.entries(seleccion).map(([banco_id, mediosSet]) => {
+      const medios = [...mediosSet]
+      return {
+        banco_id,
+        medios,
+        tarjetas: medios.filter(m => m === 'debito' || m === 'credito')
+          .map(tipo => ({ tipo, marca: marcas[banco_id]?.[tipo] || '' })),
+        usa_modo: !sinModo.has(banco_id),
+      }
+    })
     onAplicar(bancosSeleccionados, soloEditar || recordar)
   }
 
@@ -150,6 +184,10 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
                     onToggleBanco={() => toggleBanco(banco.id, banco.medios)}
                     onToggleMedio={(medio) => toggleMedio(banco.id, medio)}
                     onActivarConMedio={(medio) => setSeleccion(prev => ({ ...prev, [banco.id]: new Set([medio]) }))}
+                    marcas={marcas[banco.id] || {}}
+                    onMarca={(medio, marca) => setMarca(banco.id, medio, marca)}
+                    usaModo={!sinModo.has(banco.id)}
+                    onToggleModo={() => toggleModo(banco.id)}
                   />
                 ))}
               </>
@@ -167,6 +205,10 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
                     onToggleBanco={() => toggleBanco(banco.id, banco.medios)}
                     onToggleMedio={(medio) => toggleMedio(banco.id, medio)}
                     onActivarConMedio={(medio) => setSeleccion(prev => ({ ...prev, [banco.id]: new Set([medio]) }))}
+                    marcas={marcas[banco.id] || {}}
+                    onMarca={(medio, marca) => setMarca(banco.id, medio, marca)}
+                    usaModo={!sinModo.has(banco.id)}
+                    onToggleModo={() => toggleModo(banco.id)}
                   />
                 ))}
               </>
@@ -212,7 +254,9 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
 
 // ── BancoCard ─────────────────────────────────────────────────────────────────
 
-function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggleBanco, onToggleMedio, onActivarConMedio }) {
+function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggleBanco, onToggleMedio, onActivarConMedio,
+                     marcas = {}, onMarca, usaModo = true, onToggleModo }) {
+  const marcasBanco = banco.marcas || []
   const tienePromoHoy = banco.tiene_promo_hoy
 
   // Calcular la mejor promo hoy para previsualización
@@ -270,6 +314,25 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
         })}
       </div>
 
+      {/* 22/12: marca de cada tarjeta y si usa MODO */}
+      {estaSeleccionado && marcasBanco.length > 0 && ['debito', 'credito']
+        .filter(m => mediosSeleccionados.has(m))
+        .map(m => (
+          <label key={m} className="banco-marca" onClick={e => e.stopPropagation()}>
+            Tu tarjeta de {MEDIO_CORTO[m]}:{' '}
+            <select value={marcas[m] || ''} onChange={e => onMarca?.(m, e.target.value)}>
+              <option value="">No sé / no importa</option>
+              {marcasBanco.map(mc => <option key={mc} value={mc}>{MARCA_LABELS[mc] || mc}</option>)}
+            </select>
+          </label>
+        ))}
+      {estaSeleccionado && banco.modo && (
+        <label className="banco-modo" onClick={e => e.stopPropagation()}>
+          <input type="checkbox" checked={usaModo} onChange={() => onToggleModo?.()} />
+          {' '}Pago con MODO (QR o NFC)
+        </label>
+      )}
+
       {estaSeleccionado && banco.todas_promos && banco.todas_promos.length > 0 && (
         <div className="banco-promos">
           <p className="banco-promos-title">Promos disponibles <span className="banco-promos-hint">(se aplica la mejor)</span></p>
@@ -299,6 +362,26 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
                     </span>
                   )}
                   {!esHoy && <span className="promo-pill-nodia">No aplica hoy</span>}
+                  {/* 22/12: cómo hay que pagar y la letra chica */}
+                  <span className="promo-pill-medio">
+                    {[VIA_LABELS[p.via], (p.medios || []).map(m => MEDIO_CORTO[m] || m).join(' o '),
+                      (p.marcas || []).map(mc => MARCA_LABELS[mc] || mc).join('/')]
+                      .filter(Boolean).join(' · ')}
+                  </span>
+                  {p.compra_minima > 0 && (
+                    <span className="promo-pill-tope">
+                      mín. ${new Intl.NumberFormat('es-AR').format(p.compra_minima)}
+                    </span>
+                  )}
+                  {p.solo_productos_seleccionados && (
+                    <span className="promo-pill-nodia">Solo productos seleccionados: no la sumamos al total</span>
+                  )}
+                  {p.letra_chica && (
+                    <details className="promo-letra-chica" onClick={e => e.stopPropagation()}>
+                      <summary>Letra chica</summary>
+                      <p>{p.letra_chica}</p>
+                    </details>
+                  )}
                 </div>
               )
             })}
@@ -312,127 +395,27 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
 // 22/12: el fallback ya no trae promos escritas a mano (eran de mayo y se mostraban
 // como vigentes). Si el backend no responde, se eligen bancos igual y las promos llegan
 // con la comparación, desde la tabla del backend, que vence sola.
+const _fb = (id, label, medios, marcas, modo, nota, es_billetera = false) => ({
+  id, label, medios, marcas, modo, nota, es_billetera,
+  cadenas_principales: [], tiene_promo_hoy: false, promos_hoy: [], todas_promos: [],
+})
+const _T = ['visa', 'mastercard']
 const BANCOS_FALLBACK = [
-  {
-    id: 'Banco Nación',
-    label: 'Banco Nación',
-    medios: ['credito'],
-    es_billetera: false,
-    nota: 'Requiere tarjeta de crédito BNA o pago con QR MODO',
-    cadenas_principales: ['Carrefour', 'Chango Más', 'Coto', 'Disco', 'Vea', 'Jumbo', 'Día'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'Banco Provincia',
-    label: 'Banco Provincia / Cuenta DNI',
-    medios: ['debito'],
-    es_billetera: false,
-    nota: 'Cuenta DNI (débito/saldo). Solo válido en Provincia de Buenos Aires',
-    cadenas_principales: ['Carrefour', 'Chango Más', 'Coto', 'Día'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'Banco Galicia',
-    label: 'Banco Galicia',
-    medios: ['credito'],
-    es_billetera: false,
-    nota: '12 cuotas sin interés en Cencosud (Jumbo, Disco, Vea)',
-    cadenas_principales: ['Jumbo', 'Disco', 'Vea'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'Banco Macro',
-    label: 'Banco Macro',
-    medios: ['credito', 'debito'],
-    es_billetera: false,
-    nota: 'Promos en supermercados seleccionados',
-    cadenas_principales: ['Carrefour', 'Jumbo', 'Disco'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'BBVA',
-    label: 'BBVA',
-    medios: ['credito', 'debito'],
-    es_billetera: false,
-    nota: 'Promos variables — verificar en la app BBVA',
-    cadenas_principales: ['Carrefour', 'Coto', 'Jumbo'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'Banco Supervielle',
-    label: 'Banco Supervielle',
-    medios: ['debito'],
-    es_billetera: false,
-    nota: 'Solo jubilados con haberes en Supervielle',
-    cadenas_principales: ['Jumbo', 'Disco', 'Vea', 'Chango Más'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'Banco Santander',
-    label: 'Banco Santander',
-    medios: ['credito'],
-    es_billetera: false,
-    nota: 'Promos en cadenas seleccionadas',
-    cadenas_principales: ['Carrefour', 'Día'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
+  _fb('Banco Nación', 'Banco Nación', ['debito', 'credito'], [..._T, 'amex'], true, 'Promos de MODO'),
+  _fb('Banco Provincia', 'Banco Provincia / Cuenta DNI', ['cuenta', 'debito', 'credito'], _T, false, 'Cuenta DNI'),
+  _fb('Banco Galicia', 'Banco Galicia', ['debito', 'credito'], [..._T, 'amex'], true, 'Promos de MODO'),
+  _fb('Banco Santander', 'Banco Santander', ['debito', 'credito'], [..._T, 'amex'], true, 'Promos de MODO'),
+  _fb('BBVA', 'BBVA', ['debito', 'credito'], _T, true, 'Promos de MODO'),
+  _fb('Banco Macro', 'Banco Macro', ['debito', 'credito'], _T, true, 'Promos de MODO'),
+  _fb('ICBC', 'ICBC', ['debito', 'credito'], _T, true, 'Promos de MODO'),
+  _fb('Banco Ciudad', 'Banco Ciudad', ['debito', 'credito'], _T, true, 'Promos de MODO'),
+  _fb('Banco Credicoop', 'Banco Credicoop', ['debito', 'credito'], ['cabal', ..._T], true, 'Promos de MODO'),
+  _fb('Banco Supervielle', 'Banco Supervielle', ['debito', 'credito'], _T, true, 'Promos de MODO'),
+  _fb('Banco Patagonia', 'Banco Patagonia', ['debito', 'credito'], [..._T, 'amex'], false, ''),
+  _fb('Carrefour Banco', 'Carrefour Banco', ['credito', 'cuenta'], ['mastercard'], false, ''),
   // ── Billeteras virtuales ───────────────────────────────────────────────────
-  {
-    id: 'Mercado Pago',
-    label: 'Mercado Pago',
-    medios: ['billetera'],
-    es_billetera: true,
-    nota: 'Promo variable — verificar en la app antes de ir al super',
-    cadenas_principales: ['Carrefour', 'Coto', 'Día', 'Vea', 'Chango Más'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'Ualá',
-    label: 'Ualá',
-    medios: ['billetera'],
-    es_billetera: true,
-    nota: 'Pagá con QR en el super. Promos variables según convenio',
-    cadenas_principales: ['Carrefour', 'Día', 'Chango Más'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'Personal Pay',
-    label: 'Personal Pay',
-    medios: ['billetera'],
-    es_billetera: true,
-    nota: 'Billetera virtual de Personal. Verificar promos vigentes en la app',
-    cadenas_principales: ['Carrefour', 'Jumbo', 'Disco'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
-  {
-    id: 'Naranja X',
-    label: 'Naranja X',
-    medios: ['billetera', 'credito'],
-    es_billetera: true,
-    nota: 'Tarjeta y billetera. Promos frecuentes en supermercados',
-    cadenas_principales: ['Carrefour', 'Coto', 'Día'],
-    tiene_promo_hoy: false,
-    promos_hoy: [],
-    todas_promos: [],
-  },
+  _fb('Mercado Pago', 'Mercado Pago', ['cuenta'], [], false, 'Con dinero en cuenta', true),
+  _fb('Personal Pay', 'Personal Pay', ['cuenta'], [], false, '', true),
+  _fb('Naranja X', 'Naranja X', ['cuenta', 'credito'], _T, false, '', true),
+  _fb('Ualá', 'Ualá', ['cuenta'], [], false, '', true),
 ]

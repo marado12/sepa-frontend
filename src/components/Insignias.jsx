@@ -28,6 +28,13 @@ export const BANCOS = {
   'Ualá':              { sigla: 'UALÁ',  fondo: '#3C3CFF', texto: '#fff' },
   'Personal Pay':      { sigla: 'PAY',   fondo: '#00C2A8', texto: '#fff' },
   'Naranja X':         { sigla: 'NX',    fondo: '#FF6200', texto: '#fff' },
+  // 22/12: bancos sumados al catálogo (siglas propias, no logos)
+  'ICBC':              { sigla: 'ICBC',  fondo: '#C4161C', texto: '#fff' },
+  'Banco Ciudad':      { sigla: 'CDAD',  fondo: '#00A3E0', texto: '#fff' },
+  'Banco Credicoop':   { sigla: 'CRED',  fondo: '#00843D', texto: '#fff' },
+  'Banco Patagonia':   { sigla: 'PATA',  fondo: '#1D3C78', texto: '#fff' },
+  'Carrefour Banco':   { sigla: 'CRF$',  fondo: '#004B98', texto: '#fff' },
+  'MODO':              { sigla: 'MODO',  fondo: '#00855F', texto: '#fff' },
 }
 
 function siglaDe(nombre) {
