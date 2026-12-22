@@ -25,111 +25,137 @@ function detectarUnidad(desc) {
   return null
 }
 
+// 22/12 (segunda vuelta): caché en memoria de lo ya buscado. Mientras llega la respuesta de
+// un texto nuevo ("fideos t"), se muestran al instante las sugerencias de un texto anterior
+// ("fideos") que contengan todas las palabras escritas.
+const cacheSugerencias = new Map()
+
+const normalizarTexto = (t) =>
+  t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
+
+function sugerenciasLocales(q) {
+  const qn = normalizarTexto(q)
+  if (cacheSugerencias.has(qn)) return cacheSugerencias.get(qn)
+  const palabras = qn.split(' ').filter(p => p.length > 1)
+  let mejor = null
+  for (const clave of cacheSugerencias.keys()) {
+    if (qn.startsWith(clave) && (!mejor || clave.length > mejor.length)) mejor = clave
+  }
+  if (!mejor) return null
+  return cacheSugerencias.get(mejor).filter(s => {
+    const nombre = normalizarTexto(`${s.nombre} ${s.marca || ''}`)
+    return palabras.every(p => nombre.includes(p))
+  })
+}
+
+// Despierta el backend (Render se duerme) apenas se abre el alta o la edición.
+let backendDespierto = false
+function despertarBackend() {
+  if (backendDespierto) return
+  backendDespierto = true
+  fetch(`${API}/`).catch(() => { backendDespierto = false })
+}
+
 function useProductSearch(query) {
   const [suggestions, setSuggestions] = useState([])
   const [searching, setSearching] = useState(false)
   const debounceRef = useRef(null)
+  const reintentoRef = useRef(null)
   const pedidoRef = useRef(0)
 
   useEffect(() => {
     const q = query.trim()
     clearTimeout(debounceRef.current)
+    clearTimeout(reintentoRef.current)
     if (q.length < 3) {
       pedidoRef.current += 1
       setSuggestions([])
       setSearching(false)
       return
     }
-    debounceRef.current = setTimeout(async () => {
-      // 22/12: las sugerencias vienen de las tiendas online y pueden tardar; si el
-      // usuario siguió escribiendo, una respuesta vieja no pisa a la nueva.
-      const pedido = ++pedidoRef.current
+    setSuggestions(sugerenciasLocales(q) ?? [])
+    const qn = normalizarTexto(q)
+
+    const pedir = async (pedido, reintento) => {
+      // Las sugerencias vienen de las tiendas online; si el usuario siguió escribiendo,
+      // una respuesta vieja no pisa a la nueva.
       setSearching(true)
       try {
-        const res = await fetch(`${API}/api/buscar-productos?q=${encodeURIComponent(q)}&limite=8`)
+        const res = await fetch(`${API}/api/buscar-productos?q=${encodeURIComponent(q)}&limite=10`)
         const data = await res.json()
         if (pedido !== pedidoRef.current) return
-        setSuggestions(
-          (data.sugerencias || []).map(s =>
-            typeof s === 'string' ? { nombre: s, variantes: null } : s
-          )
+        const lista = (data.sugerencias || []).map(s =>
+          typeof s === 'string' ? { nombre: s, variantes: null } : s
         )
+        if (data.completo !== false) cacheSugerencias.set(qn, lista)
+        setSuggestions(lista)
+        // Algún súper no llegó a tiempo: el backend lo sigue buscando. Una vuelta más.
+        if (data.completo === false && !reintento) {
+          reintentoRef.current = setTimeout(() => pedir(pedido, true), 1500)
+          return
+        }
+        setSearching(false)
       } catch {
-        if (pedido === pedidoRef.current) setSuggestions([])
-      } finally {
         if (pedido === pedidoRef.current) setSearching(false)
       }
-    }, 350)
+    }
 
-    return () => clearTimeout(debounceRef.current)
+    if (cacheSugerencias.has(qn)) {
+      pedidoRef.current += 1
+      setSearching(false)
+      return
+    }
+    setSearching(true)
+    debounceRef.current = setTimeout(() => pedir(++pedidoRef.current, false), 200)
+
+    return () => { clearTimeout(debounceRef.current); clearTimeout(reintentoRef.current) }
   }, [query])
 
   return { suggestions, searching }
 }
 
 const formatoPesos = (n) => `$${Math.round(n).toLocaleString('es-AR')}`
+const sufijoKg = (s) => ((s.unidad_medida || '').toLowerCase() === 'kg' ? '/kg' : '')
 
-function detalleSugerencia(s) {
-  if (s.precio_desde != null) {
-    const porKg = (s.unidad_medida || '').toLowerCase() === 'kg' ? '/kg' : ''
-    const enCuantos = s.variantes > 1 ? ` · está en ${s.variantes} súper` : ''
-    return `desde ${formatoPesos(s.precio_desde)}${porKg} en ${s.cadena_mas_barata}${enCuantos}`
-  }
-  return s.variantes > 1 ? `${s.variantes} variantes` : null
-}
-
-function MarcasInput({ value, onChange }) {
-  const inputRef = useRef(null)
-
-  const addMarca = (raw) => {
-    const val = raw.trim()
-    if (val && !value.includes(val)) onChange([...value, val])
-  }
-
-  const removeMarca = (i) => onChange(value.filter((_, j) => j !== i))
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault()
-      addMarca(e.target.value)
-      e.target.value = ''
-    } else if (e.key === 'Backspace' && e.target.value === '' && value.length > 0) {
-      removeMarca(value.length - 1)
-    }
-  }
-
+function FotoProducto({ src }) {
+  const [rota, setRota] = useState(false)
+  if (!src || rota) return <span className="sug-foto sug-foto--vacia" aria-hidden="true">🛒</span>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <div className="chips-input" onClick={() => inputRef.current?.focus()}>
-        {value.map((m, i) => (
-          <span key={i} className="chip">
-            {m}
-            <button type="button" onClick={() => removeMarca(i)}>×</button>
-          </span>
-        ))}
-        <input
-          ref={inputRef}
-          type="text"
-          placeholder={value.length === 0 ? 'Ej: La Serenísima — Enter para agregar' : 'Agregar otra…'}
-          onKeyDown={handleKeyDown}
-          onBlur={(e) => {
-            if (e.target.value.trim()) {
-              addMarca(e.target.value)
-              e.target.value = ''
-            }
-          }}
-        />
-      </div>
-      {value.length > 0 && (
-        <p className="hint-warning">
-          Se priorizan estas marcas. Si un súper no tiene ninguna, puede mostrar otra.
-        </p>
-      )}
-    </div>
+    <img className="sug-foto" src={src} alt="" loading="lazy" referrerPolicy="no-referrer"
+         onError={() => setRota(true)} />
   )
 }
 
-
+function FilaSugerencia({ s }) {
+  const precios = s.precios ? Object.entries(s.precios) : []
+  const visibles = precios.slice(0, 3)
+  const resto = precios.length - visibles.length
+  return (
+    <>
+      <FotoProducto src={s.imagen} />
+      <span className="sug-cuerpo">
+        <span className="sug-nombre">{s.nombre}</span>
+        {s.marca && <span className="sug-marca">{s.marca}</span>}
+        {visibles.length > 0 ? (
+          <span className="sug-supers">
+            {visibles.map(([cadena, precio], i) => (
+              <span key={cadena} className={`sug-super${i === 0 ? ' sug-super--barato' : ''}`}>
+                {cadena} {formatoPesos(precio)}
+              </span>
+            ))}
+            {resto > 0 && <span className="sug-super sug-super--mas">+{resto}</span>}
+          </span>
+        ) : (s.variantes > 1 && <span className="sug-marca">{s.variantes} variantes</span>)}
+      </span>
+      {s.precio_desde != null && (
+        <span className="sug-precio">
+          <span className="sug-precio-desde">desde</span>
+          <strong>{formatoPesos(s.precio_desde)}{sufijoKg(s)}</strong>
+        </span>
+      )}
+    </>
+  )
+}
 
 /**
  * Input de nombre con sugerencias. Reutilizable para agregar y para editar.
@@ -154,6 +180,7 @@ function ProductoAutocompleteInput({
     : []
 
   useEffect(() => { setActivo(-1) }, [suggestions, value])
+  useEffect(() => { despertarBackend() }, [])
 
   useEffect(() => {
     const handler = (e) => {
@@ -207,32 +234,39 @@ function ProductoAutocompleteInput({
         onFocus={() => tocado && setShowSugg(true)}
         onKeyDown={handleKeyDown}
       />
-      {searching && <span className="autocomplete-searching">🔍</span>}
       {showSugg && opciones.length > 0 && (
         <ul className="autocomplete-list" role="listbox">
-          {opciones.map((s, i) => {
-            const detalle = s.generica
-              ? 'La más barata de cada súper, de cualquier marca'
-              : detalleSugerencia(s)
-            return (
-              <li
-                key={s.generica ? '__generica' : `${s.nombre}-${i}`}
-                role="option"
-                aria-selected={i === activo}
-                className={`autocomplete-item${s.generica ? ' autocomplete-item--generica' : ''}${i === activo ? ' autocomplete-item--activo' : ''}`}
-                onMouseDown={(e) => { e.preventDefault(); handleSelect(s) }}
-                onMouseEnter={() => setActivo(i)}
-              >
-                <span className="autocomplete-nombre">
-                  {s.generica ? <>Cualquier <strong>{s.nombre}</strong></> : s.nombre}
-                </span>
-                {detalle && <span className="autocomplete-variantes">{detalle}</span>}
-                {!s.generica && s.marca && <span className="autocomplete-marca">{s.marca}</span>}
-              </li>
-            )
-          })}
-          {searching && suggestions.length === 0 && (
-            <li className="autocomplete-item autocomplete-item--cargando">Buscando en los súper…</li>
+          {opciones.map((s, i) => (
+            <li
+              key={s.generica ? '__generica' : `${s.nombre}-${i}`}
+              role="option"
+              aria-selected={i === activo}
+              className={`autocomplete-item sug-fila${s.generica ? ' sug-fila--generica' : ''}${i === activo ? ' autocomplete-item--activo' : ''}`}
+              onMouseDown={(e) => { e.preventDefault(); handleSelect(s) }}
+              onMouseEnter={() => setActivo(i)}
+            >
+              {s.generica ? (
+                <>
+                  <span className="sug-foto sug-foto--generica" aria-hidden="true">🔍</span>
+                  <span className="sug-cuerpo">
+                    <span className="sug-nombre">Cualquier <strong>{s.nombre}</strong></span>
+                    <span className="sug-marca">La más barata de cada súper, de cualquier marca</span>
+                  </span>
+                </>
+              ) : <FilaSugerencia s={s} />}
+            </li>
+          ))}
+          {searching && suggestions.length === 0 && [0, 1, 2].map(k => (
+            <li key={`esqueleto-${k}`} className="sug-fila sug-fila--esqueleto" aria-hidden="true">
+              <span className="sug-foto esqueleto" />
+              <span className="sug-cuerpo">
+                <span className="esqueleto esqueleto-linea" />
+                <span className="esqueleto esqueleto-linea esqueleto-linea--corta" />
+              </span>
+            </li>
+          ))}
+          {searching && suggestions.length > 0 && (
+            <li className="sug-pie" aria-live="polite">Buscando en más súper…</li>
           )}
         </ul>
       )}
