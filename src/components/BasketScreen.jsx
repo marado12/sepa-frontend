@@ -21,6 +21,18 @@ const ITEM_VACIO = {
 // 2 g pedidos. Para un producto puntual se piden envases: la unidad es "unidad".
 const UNIDAD_PRODUCTO_PUNTUAL = 'unidad'
 
+// Un producto ya cargado que es puntual (tiene código de barras o trae el tamaño en el
+// nombre) y quedó en kg/gramos/litro/ml es el caso viejo de "2 gramos": al abrirlo para
+// editar se pasa a unidades.
+const UNIDADES_CONTENIDO = ['kg', 'gramos', 'litro', 'ml']
+const TAMANIO_EN_NOMBRE = /\d\s*(kg|kilos?|g|gr|grs|gramos?|ml|cc|l|lt|lts|litros?)\b/i
+function corregirUnidadPuntual(item) {
+  const puntual = !!item.ean || TAMANIO_EN_NOMBRE.test(item.nombre || '')
+  return puntual && UNIDADES_CONTENIDO.includes(item.unidad)
+    ? { ...item, unidad: UNIDAD_PRODUCTO_PUNTUAL }
+    : item
+}
+
 // 22/12 (segunda vuelta): caché en memoria de lo ya buscado. Mientras llega la respuesta de
 // un texto nuevo ("fideos t"), se muestran al instante las sugerencias de un texto anterior
 // ("fideos") que contengan todas las palabras escritas.
@@ -381,7 +393,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   const startEdit = (item) => {
     if (editingIdx !== null && editItem?.nombre.trim()) saveEdit()
     setEditingIdx(item._idx)
-    setEditItem({ ...item })
+    setEditItem(corregirUnidadPuntual({ ...item }))
   }
 
   const cancelEdit = () => {
