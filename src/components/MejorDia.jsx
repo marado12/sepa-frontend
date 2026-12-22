@@ -62,11 +62,17 @@ export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos }) {
                       {f.reintegro > 0 && <span className="mejor-dia-promo"> con {f.mejor_promo}</span>}
                     </span>
                   </>
-                ) : <span className="mejor-dia-cadena">Sin datos</span>}
+                ) : <span className="mejor-dia-cadena">{f.cerrado ? `Cerrado (${f.cerrado})` : 'Sin datos'}</span>}
               </li>
             ))}
           </ul>
-          <p className="mejor-dia-nota">Con los precios de hoy. Las promos pueden cambiar.</p>
+          <p className="mejor-dia-nota">
+            Con los precios de hoy. Las promos pueden cambiar.
+            {mejorDia.dias.some(f => f.sin_promos_cargadas) && (
+              <> Desde el {mejorDia.dias.find(f => f.sin_promos_cargadas).fecha} todavía no tenemos
+                las promos de los bancos cargadas, así que esos días van sin descuento.</>
+            )}
+          </p>
         </div>
       )}
     </div>

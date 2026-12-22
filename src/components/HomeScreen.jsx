@@ -14,6 +14,10 @@ function mensajeErrorUbicacion(err) {
   return 'No se pudo obtener tu ubicación. Revisá que el GPS esté prendido y tocá Reintentar.'
 }
 
+// 22/12: días en que los súper cierran (MM-DD). El backend manda `cerrado`; esto es
+// para cuando /api/dias no contesta.
+const FERIADOS_CIERRAN = { '01-01': 'Año Nuevo', '05-01': 'Día del Trabajador', '12-25': 'Navidad' }
+
 function _diasFallback() {
   const NOMBRES = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']
   const hoy = new Date()
@@ -25,6 +29,7 @@ function _diasFallback() {
       label: (i === 0 ? 'Hoy · ' : i === 1 ? 'Mañana · ' : '') + NOMBRES[diaNum],
       fecha: d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }),
       promos: [],
+      cerrado: FERIADOS_CIERRAN[`${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`] || null,
     }
   })
 }
@@ -170,13 +175,17 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
               {dias.map(d => (
                 <button
                   key={d.dia + d.fecha}
-                  className={`dia-btn${diaSeleccionado === d.dia ? ' dia-btn-active' : ''}`}
+                  className={`dia-btn${diaSeleccionado === d.dia ? ' dia-btn-active' : ''}${d.cerrado ? ' dia-btn-cerrado' : ''}`}
                   onClick={() => onDiaChange(d.dia)}
-                  title={pctPorDia[d.dia] ? `Hasta ${pctPorDia[d.dia]}% con tus bancos` : undefined}
+                  disabled={!!d.cerrado}
+                  title={d.cerrado ? `${d.cerrado}: los súper cierran`
+                    : pctPorDia[d.dia] ? `Hasta ${pctPorDia[d.dia]}% con tus bancos` : undefined}
                 >
                   <span className="dia-btn-label">{d.label}</span>
                   <span className="dia-btn-fecha">{d.fecha}</span>
-                  {pctPorDia[d.dia] > 0 && <span className="dia-btn-promo">hasta {pctPorDia[d.dia]}%</span>}
+                  {d.cerrado
+                    ? <span className="dia-btn-cerrado-txt">Cerrado</span>
+                    : pctPorDia[d.dia] > 0 && <span className="dia-btn-promo">hasta {pctPorDia[d.dia]}%</span>}
                 </button>
               ))}
             </div>

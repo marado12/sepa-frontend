@@ -75,6 +75,7 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
   const [sinModo, setSinModo] = useState(() =>
     new Set(iniciales.filter(b => b.usa_modo === false).map(b => b.banco_id)))
   const [recordar, setRecordar] = useState(true)
+  const [promosEstado, setPromosEstado] = useState(null)   // 22/12: si las promos vencieron
   const tieneGuardados = iniciales.length > 0
 
   const dia = diaSeleccionado ?? (new Date().getDay() === 0 ? 6 : new Date().getDay() - 1)
@@ -83,7 +84,7 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
     const query = cadenas.length > 0 ? `?cadenas=${cadenas.join(',')}` : ''
     fetch(`${API}/api/bancos${query}`)
       .then(r => r.json())
-      .then(d => { setBancos(d.bancos || []); setLoading(false) })
+      .then(d => { setBancos(d.bancos || []); setPromosEstado(d.promos_estado || null); setLoading(false) })
       .catch(() => { setBancos(BANCOS_FALLBACK); setLoading(false) })
   }, [cadenas.join(',')])
 
@@ -161,6 +162,13 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
         <span className="bancos-aclaracion-icon">ℹ️</span>
         <span>Las promos bancarias <strong>no se acumulan</strong>. Calculamos la que te da mayor ahorro real (con tope incluido).</span>
       </div>
+
+      {promosEstado?.vencidas && (
+        <div className="bancos-aclaracion">
+          <span className="bancos-aclaracion-icon">⚠️</span>
+          <span>{promosEstado.aviso}</span>
+        </div>
+      )}
 
       <div className="bancos-list">
         {loading ? (
