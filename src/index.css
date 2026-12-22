@@ -1838,3 +1838,32 @@ body {
 .pe-lista { font-weight: 400; font-size: 0.8rem; color: var(--text-3); }
 .producto-escaneado-nota { font-size: 0.75rem; color: var(--text-3); }
 .producto-escaneado-ok { text-align: center; color: var(--verde); font-weight: 600; padding: 0.5rem 0; }
+
+/* 22/12: marca de tarjeta, MODO y letra chica en la pantalla de bancos */
+.banco-marca, .banco-modo {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-3);
+  margin: 0.35rem 0 0 0.25rem;
+}
+.banco-marca select {
+  font-size: 0.8rem;
+  padding: 0.15rem 0.3rem;
+  border-radius: 6px;
+}
+.promo-pill-medio {
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+.promo-letra-chica {
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+.promo-letra-chica summary {
+  cursor: pointer;
+}
+.promo-letra-chica p {
+  margin: 0.25rem 0 0;
+  line-height: 1.35;
+}
