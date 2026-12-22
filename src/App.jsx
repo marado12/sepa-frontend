@@ -7,6 +7,7 @@ import BancosScreen from './components/BancosScreen'
 import { useCacheStatus, API } from './useCacheStatus'
 import './index.css'
 import { leerMisBancos, guardarMisBancos } from './misBancos'
+import { leerMiLista, guardarMiLista, copiaEjemplo } from './miLista'
 
 posthog.init('phc_uEmS3FzSdncCKRCNPu82HChfR9mF77TKtPTThVVEuWt7', { api_host: 'https://eu.posthog.com' })
 
@@ -103,7 +104,8 @@ export default function App() {
   const [screen, setScreen] = useState('home') // home | loading | bancos | results | basket
   const [location, setLocation] = useState(null)
   const [radioKm, setRadioKm] = useState(3)
-  const [canasta, setCanasta] = useState(null) // null = usar default del backend
+  // 22/12: null = todavía no armó su lista (se usa el ejemplo de 3 productos)
+  const [canasta, setCanasta] = useState(leerMiLista)
   const [diaSeleccionado, setDiaSeleccionado] = useState(null) // null = día actual
   const [results, setResults] = useState(null)
   const [loadingMsg, setLoadingMsg] = useState('')
@@ -130,20 +132,14 @@ export default function App() {
     }
   }, [])
 
-  const fetchDefaultCanasta = useCallback(async () => {
-    if (canasta) return canasta
-    try {
-      const res = await fetch(`${API}/api/canasta/default`)
-      const data = await res.json()
-      setCanasta(data.canasta)
-      return data.canasta
-    } catch {
-      return null
-    }
-  }, [API, canasta])
 
   // ── Paso 1: comparar sin promos y guardar resultado intermedio ───────────
   const handleCompare = useCallback(async (loc) => {
+    // Con la lista vacía el backend usaría su canasta de 20 productos: mejor avisar.
+    if (canasta && canasta.length === 0) {
+      setError('Tu lista está vacía. Agregá productos para comparar.')
+      return
+    }
     setLocation(loc)
     setScreen('loading')
     setError(null)
@@ -171,7 +167,7 @@ export default function App() {
     try {
       const body = {
         radio_km: radioKm,
-        canasta: canasta || [],
+        canasta: canasta || copiaEjemplo(),
         // Con bancos guardados van directo; si no, se eligen en la siguiente pantalla
         promos: [],
         bancos_seleccionados: misBancos,
@@ -281,6 +277,7 @@ export default function App() {
   // Al guardar desde BasketScreen: actualiza estado + persiste en historial
   const handleSaveCanasta = useCallback((items, nombre) => {
     setCanasta(items)
+    guardarMiLista(items)
     guardarEnHistorial(items, nombre)
     setScreen('home')
   }, [setCanasta])
@@ -289,11 +286,11 @@ export default function App() {
     return (
       <BasketScreen
         cacheStatus={cacheStatus}
-        canasta={canasta}
+        canasta={canasta || copiaEjemplo()}
+        esEjemplo={!canasta}
         historial={leerHistorial()}
         onBack={() => setScreen('home')}
         onSave={handleSaveCanasta}
-        fetchDefaultCanasta={fetchDefaultCanasta}
       />
     )
   }
@@ -328,6 +325,7 @@ export default function App() {
         radioKm={radioKm}
         onBack={() => setScreen('home')}
         onEditBasket={() => setScreen('basket')}
+        tieneLista={!!canasta}
         onRecompare={() => { setBancosDesdeInicio(false); setScreen('bancos') }}
         tieneBancos={misBancos.length > 0}
       />
@@ -352,7 +350,8 @@ export default function App() {
       radioKm={radioKm}
       onRadioChange={setRadioKm}
       onCompare={handleCompare}
-      onEditBasket={() => { fetchDefaultCanasta(); setScreen('basket') }}
+      onEditBasket={() => setScreen('basket')}
+      tieneLista={!!canasta}
       error={error}
       diaSeleccionado={diaSeleccionado}
       onDiaChange={setDiaSeleccionado}

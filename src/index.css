@@ -1767,3 +1767,11 @@ body {
 .mejor-dia-fila-top { font-weight: 600; }
 .mejor-dia-promo { font-weight: 400; opacity: 0.7; font-size: 0.8rem; }
 .mejor-dia-nota { margin: 0.6rem 0 0; font-size: 0.8rem; opacity: 0.7; }
+
+/* ── 22/12: lista de ejemplo ───────────────────────────────────────────── */
+.lista-ejemplo-aviso {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
+  margin: 0.5rem 1rem; padding: 0.7rem 0.9rem; border-radius: 12px;
+  background: var(--verde-light); font-size: 0.9rem;
+}
+.lista-ejemplo-aviso .btn-secondary { padding: 0.35rem 0.8rem; }

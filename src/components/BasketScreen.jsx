@@ -4,6 +4,7 @@ import "./precio-normalizado.css";
 import CacheBanner from './CacheBanner'
 import { API } from '../useCacheStatus'
 import EscanerCodigo from './EscanerCodigo'
+import { copiaEjemplo } from '../miLista'
 
 const UNIDADES = ['unidad', 'kg', 'gramos', 'litro', 'ml', 'pack']
 
@@ -436,9 +437,11 @@ function FormularioProducto({
   )
 }
 
-export default function BasketScreen({ cacheStatus, canasta, historial = [], onBack, onSave, fetchDefaultCanasta }) {
-  const [items, setItems] = useState(null)
-  const [loading, setLoading] = useState(false)
+export default function BasketScreen({ cacheStatus, canasta, esEjemplo = false, historial = [], onBack, onSave }) {
+  // 22/12: la lista llega armada (la del usuario o el ejemplo de 3); ya no se pide al backend.
+  const [items, setItems] = useState(() => [...(canasta || [])])
+  // Mientras sea el ejemplo, se ofrece empezar de cero.
+  const [mostrarAvisoEjemplo, setMostrarAvisoEjemplo] = useState(esEjemplo)
   const [newItem, setNewItem] = useState(ITEM_VACIO)
   const [showAdd, setShowAdd] = useState(false)
   const [showHistorial, setShowHistorial] = useState(false)
@@ -485,18 +488,6 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   // ("leche") se compara como genérico: la más barata de cada súper.
   const [eligioProducto, setEligioProducto] = useState(false)
 
-  useEffect(() => {
-    if (canasta) {
-      setItems([...canasta])
-    } else {
-      setLoading(true)
-      fetchDefaultCanasta().then(c => {
-        setItems(c ? [...c] : [])
-        setLoading(false)
-      })
-    }
-  }, [])
-
   const [editingIdx, setEditingIdx] = useState(null)
   const [editItem, setEditItem] = useState(null)
   const [editBloqueada, setEditBloqueada] = useState(false)
@@ -540,7 +531,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   }
 
   const removeItem = (i) => setItems(prev => prev.filter((_, idx) => idx !== i))
-  const clearAll = () => setItems([])
+  const clearAll = () => { setItems([]); setMostrarAvisoEjemplo(false); setShowAdd(true) }
 
   const cerrarAlta = () => {
     setNewItem(ITEM_VACIO)
@@ -562,9 +553,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     cerrarAlta()
   }
 
-  const resetDefault = () => {
-    fetchDefaultCanasta().then(c => { if (c) setItems([...c]) })
-  }
+  const resetDefault = () => setItems(copiaEjemplo())
 
   const cargarDesdeHistorial = (entry) => {
     setItems([...entry.items])
@@ -576,17 +565,6 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     onSave(items, nombreCanasta.trim() || undefined)
   }
 
-  if (loading || !items) {
-    return (
-      <div className="basket-screen">
-        <div className="loading-content">
-          <div className="loading-spinner" />
-          <p>Cargando canasta...</p>
-        </div>
-      </div>
-    )
-  }
-
   // 22/12 (roadmap 2.4): sin categorías en la interfaz. Los productos nuevos caían
   // todos en "Otro". El campo `categoria` sigue en los datos; solo no se muestra.
   const itemsConIdx = items.map((item, idx) => ({ ...item, _idx: idx }))
@@ -595,7 +573,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     <div className="basket-screen">
       <div className="basket-topbar">
         <button className="back-btn" onClick={onBack}>← Volver</button>
-        <h2 className="basket-title">Mi lista de supermercado</h2>
+        <h2 className="basket-title">{esEjemplo ? 'Crear lista de supermercado' : 'Mi lista de supermercado'}</h2>
         <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
           <button className="back-btn" onClick={clearAll} title="Borrar todos los productos">🗑</button>
           <button className="back-btn" onClick={resetDefault} title="Restablecer lista de ejemplo">↺</button>
@@ -624,8 +602,17 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
         </div>
       )}
 
+      {mostrarAvisoEjemplo && items.length > 0 && (
+        <div className="lista-ejemplo-aviso">
+          <span>Esta es una lista de ejemplo. Podés cambiarla o empezar de cero.</span>
+          <button className="btn-secondary" onClick={clearAll}>Empezar de cero</button>
+        </div>
+      )}
+
       <div className="basket-summary">
-        <span>{items.length} productos</span>
+        <span>{items.length === 0
+          ? 'Tu lista está vacía: agregá productos con el buscador o escaneando el código'
+          : `${items.length} ${items.length === 1 ? 'producto' : 'productos'}`}</span>
       </div>
 
       <div className="basket-list">
@@ -714,8 +701,8 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
           value={nombreCanasta}
           onChange={e => setNombreCanasta(e.target.value)}
         />
-        <button className="btn-primary btn-save" onClick={handleSave}>
-          Guardar canasta
+        <button className="btn-primary btn-save" onClick={handleSave} disabled={items.length === 0}>
+          Guardar lista
         </button>
       </div>
     </div>

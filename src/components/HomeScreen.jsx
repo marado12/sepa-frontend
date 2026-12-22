@@ -76,7 +76,7 @@ function leyendaDatos(estado) {
 }
 
 export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onCompare, onEditBasket, error, diaSeleccionado, onDiaChange,
-                                    misBancos = [], onEditarBancos }) {
+                                    misBancos = [], onEditarBancos, tieneLista = false }) {
   const [geoError, setGeoError] = useState(null)
   const [loadingGeo, setLoadingGeo] = useState(false)
 
@@ -180,7 +180,7 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
         <div className="divider" />
 
         <button className="btn-ghost" onClick={onEditBasket}>
-          ✏ Editar lista de supermercado
+          {tieneLista ? '✏ Editar lista de supermercado' : '+ Crear lista de supermercado'}
         </button>
       </main>
 
