@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import CacheBanner from './CacheBanner'
 import { API, fechaCorta } from '../useCacheStatus'
-import { mejorPctPorDia } from '../misBancos'
 import { BancoInsignia } from './Insignias'
+import { CUALQUIER_DIA } from '../misBancos'
 import EscanearProducto from './EscanearProducto'
 
 function mensajeErrorUbicacion(err) {
@@ -45,24 +45,8 @@ function useDias() {
   return dias
 }
 
-/**
- * 22/12: debajo de cada día iba la cantidad de promos de TODOS los bancos, un
- * número que no decía nada. Ahora va el mejor descuento de los bancos guardados
- * del usuario, y nada si no guardó bancos.
- */
-function useMejorPctPorDia(misBancos) {
-  const [catalogo, setCatalogo] = useState([])
-  const hayBancos = misBancos.length > 0
-  useEffect(() => {
-    if (!hayBancos) return
-    fetch(`${API}/api/bancos`)
-      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
-      .then(d => setCatalogo(d.bancos || []))
-      .catch(err => console.warn('[useMejorPctPorDia] fetch falló:', err))
-  }, [hayBancos])
-  return hayBancos ? mejorPctPorDia(catalogo, misBancos) : {}
-}
-
+// 22/12 (4ta vuelta): se sacó el "hasta X%" debajo de cada día (no le gustaba a
+// Santiago). En su lugar está "Cualquier día", que elige el día que más conviene.
 /**
  * Antes el footer decía "Precios actualizados al día de hoy", hardcodeado —
  * falso cada vez que la descarga del SEPA fallaba. Ahora refleja el estado real.
@@ -90,7 +74,6 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
   const [escaneando, setEscaneando] = useState(false)
 
   const dias = useDias()
-  const pctPorDia = useMejorPctPorDia(misBancos)
 
   // Solo se compara cerca de la ubicación del usuario. Si el navegador no la da,
   // se explica por qué y el mismo botón sirve para reintentar.
@@ -172,20 +155,25 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
           <div className="dia-selector">
             <span className="dia-selector-label">¿Cuándo vas a ir?</span>
             <div className="dia-selector-options">
+              <button
+                className={`dia-btn dia-btn-cualquiera${diaSeleccionado === CUALQUIER_DIA ? ' dia-btn-active' : ''}`}
+                onClick={() => onDiaChange(CUALQUIER_DIA)}
+                title="Buscamos el día de la semana en que tu lista sale más barata con tus bancos"
+              >
+                <span className="dia-btn-label">Cualquier día</span>
+                <span className="dia-btn-fecha">el que más convenga</span>
+              </button>
               {dias.map(d => (
                 <button
                   key={d.dia + d.fecha}
                   className={`dia-btn${diaSeleccionado === d.dia ? ' dia-btn-active' : ''}${d.cerrado ? ' dia-btn-cerrado' : ''}`}
                   onClick={() => onDiaChange(d.dia)}
                   disabled={!!d.cerrado}
-                  title={d.cerrado ? `${d.cerrado}: los súper cierran`
-                    : pctPorDia[d.dia] ? `Hasta ${pctPorDia[d.dia]}% con tus bancos` : undefined}
+                  title={d.cerrado ? `${d.cerrado}: los súper cierran` : undefined}
                 >
                   <span className="dia-btn-label">{d.label}</span>
                   <span className="dia-btn-fecha">{d.fecha}</span>
-                  {d.cerrado
-                    ? <span className="dia-btn-cerrado-txt">Cerrado</span>
-                    : pctPorDia[d.dia] > 0 && <span className="dia-btn-promo">hasta {pctPorDia[d.dia]}%</span>}
+                  {d.cerrado && <span className="dia-btn-cerrado-txt">Cerrado</span>}
                 </button>
               ))}
             </div>
@@ -205,7 +193,7 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
             </>
           ) : (
             <button className="mis-bancos-link" onClick={onEditarBancos}>
-              🏦 Elegí tus bancos para ver tus descuentos de cada día
+              🏦 Elegí tus bancos para calcular tus descuentos
             </button>
           )}
         </div>

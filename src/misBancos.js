@@ -6,7 +6,8 @@
  * cambiarlos. No hay cuenta: es localStorage, así que es por celular/navegador.
  *
  * Formato: [{ banco_id: 'Banco Nación', medios: ['credito'],
- *            tarjetas: [{ tipo: 'credito', marca: 'visa' }], usa_modo: true }, ...]
+ *            tarjetas: [{ tipo: 'credito', marca: 'visa' }, { tipo: 'credito', marca: 'mastercard' }],
+ *            usa_modo: true }, ...]   (una entrada por tarjeta: puede haber varias del mismo tipo)
  * (el mismo que `bancos_seleccionados` de /api/comparar).
  */
 const KEY = 'sepa_mis_bancos'
@@ -47,27 +48,11 @@ export function promoEsMia(p, banco) {
   return mediosPromo.some(m => {
     if (!medios.includes(m)) return false
     if (!marcasPromo.length) return true
-    const marca = (banco.tarjetas || []).find(t => t.tipo === m)?.marca
-    return !marca || marcasPromo.includes(marca)
+    // 22/12 (4ta vuelta): puede tener más de una tarjeta del mismo tipo (Visa y Master).
+    const marcas = (banco.tarjetas || []).filter(t => t.tipo === m && t.marca).map(t => t.marca)
+    return !marcas.length || marcas.some(mc => marcasPromo.includes(mc))
   })
 }
 
-/**
- * Mejor % de descuento por día de la semana (0 = lunes) con los bancos guardados.
- * `catalogo` es la lista de /api/bancos (cada banco trae `todas_promos`).
- * Devuelve { [dia]: pct } solo para los días con alguna promo.
- */
-export function mejorPctPorDia(catalogo, misBancos) {
-  const porId = Object.fromEntries((misBancos || []).map(b => [b.banco_id, b]))
-  const res = {}
-  for (const banco of catalogo || []) {
-    const mio = porId[banco.id]
-    if (!mio) continue
-    for (const p of banco.todas_promos || []) {
-      if (!(p.descuento_pct > 0) || p.solo_productos_seleccionados || !promoEsMia(p, mio)) continue
-      const dias = p.dias_semana?.length ? p.dias_semana : [0, 1, 2, 3, 4, 5, 6]
-      for (const d of dias) res[d] = Math.max(res[d] || 0, p.descuento_pct)
-    }
-  }
-  return res
-}
+/** 22/12 (4ta vuelta): valor de `diaSeleccionado` para "voy cualquier día". */
+export const CUALQUIER_DIA = 'cualquiera'

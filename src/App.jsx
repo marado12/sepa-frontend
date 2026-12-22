@@ -6,7 +6,7 @@ import BasketScreen from './components/BasketScreen'
 import BancosScreen from './components/BancosScreen'
 import { useCacheStatus, API } from './useCacheStatus'
 import './index.css'
-import { leerMisBancos, guardarMisBancos } from './misBancos'
+import { leerMisBancos, guardarMisBancos, CUALQUIER_DIA } from './misBancos'
 import { leerMiLista, guardarMiLista, copiaEjemplo } from './miLista'
 
 posthog.init('phc_uEmS3FzSdncCKRCNPu82HChfR9mF77TKtPTThVVEuWt7', { api_host: 'https://eu.posthog.com' })
@@ -171,7 +171,9 @@ export default function App() {
         // Con bancos guardados van directo; si no, se eligen en la siguiente pantalla
         promos: [],
         bancos_seleccionados: misBancos,
-        ...(diaSeleccionado !== null && { dia: diaSeleccionado }),
+        // 22/12 (4ta vuelta): "cualquier día" → el backend elige el día que más conviene
+        ...(diaSeleccionado === CUALQUIER_DIA ? { cualquier_dia: true }
+          : diaSeleccionado !== null ? { dia: diaSeleccionado } : {}),
       }
       // Solo se compara cerca de la ubicación del usuario (ya no hay selector de provincia)
       body.lat = loc.lat

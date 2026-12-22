@@ -20,8 +20,8 @@ function nombreDia(f) {
  * hoy y las promos de cada uno de los próximos 7 días. Acá queda detrás de un
  * botón para no sumar ruido a la pantalla de resultados.
  */
-export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos }) {
-  const [abierto, setAbierto] = useState(false)
+export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos, abiertoAlInicio = false }) {
+  const [abierto, setAbierto] = useState(abiertoAlInicio)
 
   return (
     <div className="mejor-dia">
@@ -75,6 +75,38 @@ export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos }) {
           </p>
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * 22/12 (4ta vuelta): con "Cualquier día" el backend compara el día que más conviene
+ * (`dia_elegido`). Este aviso va arriba de los resultados para que se lea primero.
+ */
+export function DiaElegido({ results, tieneBancos, onElegirBancos }) {
+  if (!results?.cualquier_dia) return null
+  const e = results.dia_elegido
+  if (!e) {
+    return (
+      <div className="dia-elegido">
+        {tieneBancos
+          ? <>Con tus bancos esta semana da lo mismo el día, así que comparamos hoy.</>
+          : <>Para saber qué día te conviene necesito tus bancos.{' '}
+              <button className="mis-bancos-link" onClick={onElegirBancos}>Elegir mis bancos</button></>}
+      </div>
+    )
+  }
+  if (e.en_dias === 0 || !(e.ahorro_vs_hoy > 0)) {
+    return (
+      <div className="dia-elegido">
+        Hoy ya es el mejor día: <strong>{e.cadena}</strong>, {fmt(e.total_final)}.
+      </div>
+    )
+  }
+  return (
+    <div className="dia-elegido">
+      Te conviene ir el <strong>{nombreDia(e)}</strong>: en <strong>{e.cadena}</strong> tu lista
+      sale {fmt(e.total_final)}, {fmt(e.ahorro_vs_hoy)} menos que hoy. Los resultados de abajo son para ese día.
     </div>
   )
 }
