@@ -40,11 +40,15 @@ export const BANCOS = {
   'Banco Patagonia':   { sigla: 'PATA',  fondo: '#1D3C78', texto: '#fff' },
   'Carrefour Banco':   { sigla: 'CRF$',  fondo: '#004B98', texto: '#fff' },
   'MODO':              { sigla: 'MODO',  fondo: '#00855F', texto: '#fff' },
+  'Banco Hipotecario': { sigla: 'HIPO',  fondo: '#F26F21', texto: '#fff' },
+  'Banco Comafi':      { sigla: 'CMF',   fondo: '#006F5F', texto: '#fff' },
+  'Tarjeta Cencosud':  { sigla: 'CENC',  fondo: '#0055A5', texto: '#fff' },
+  'Brubank':           { sigla: 'BRU',   fondo: '#6C4BF4', texto: '#fff' },
 }
 
 // Sitio oficial de cada banco o billetera (su favicon es la miniatura). Revisado a mano
 // el 22/12: ICBC, Credicoop y Personal Pay no publican ícono (Google da un globo
-// genérico), así que siguen con siglas. Para sumar uno, probá antes
+// genérico): usan el de su app (LOGOS_LOCALES). Para sumar uno, probá antes
 // https://www.google.com/s2/favicons?domain=<dominio>&sz=64 en el navegador.
 export const DOMINIOS_BANCOS = {
   'Banco Nación':      'bna.com.ar',
@@ -61,6 +65,18 @@ export const DOMINIOS_BANCOS = {
   'Banco Patagonia':   'www.bancopatagonia.com.ar',
   'Carrefour Banco':   'carrefourbanco.com.ar',
   'MODO':              'modo.com.ar',
+  'Banco Comafi':      'www.comafi.com.ar',
+}
+
+// 22/12 (5ta vuelta): los que no publican ícono en su sitio usan el ícono oficial de su
+// app (App Store), guardado en public/logos/bancos a 96 px. Le ganan al de dominio.
+// Tarjeta Cencosud sigue con siglas.
+export const LOGOS_LOCALES = {
+  'ICBC':              '/logos/bancos/icbc.png',
+  'Banco Credicoop':   '/logos/bancos/credicoop.png',
+  'Personal Pay':      '/logos/bancos/personal-pay.png',
+  'Banco Hipotecario': '/logos/bancos/hipotecario.png',
+  'Brubank':           '/logos/bancos/brubank.png',
 }
 
 const urlLogo = dominio => `https://www.google.com/s2/favicons?domain=${dominio}&sz=64`
@@ -91,12 +107,13 @@ export function CadenaInsignia({ cadena, tam = 'sm' }) {
 /** Logo de un banco o billetera, por su id de /api/bancos. Sin logo, la insignia con siglas. */
 export function BancoInsignia({ bancoId, tam = 'lg' }) {
   const [fallo, setFallo] = useState(false)
+  const local = LOGOS_LOCALES[bancoId]
   const dominio = DOMINIOS_BANCOS[bancoId]
-  if (!dominio || fallo) return <Insignia nombre={bancoId} tabla={BANCOS} tam={tam} />
+  if ((!local && !dominio) || fallo) return <Insignia nombre={bancoId} tabla={BANCOS} tam={tam} />
   return (
     <img
       className={`banco-logo banco-logo--${tam}`}
-      src={urlLogo(dominio)}
+      src={local || urlLogo(dominio)}
       alt=""
       title={bancoId}
       referrerPolicy="no-referrer"
