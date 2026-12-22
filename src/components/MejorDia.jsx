@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CadenaInsignia } from './Insignias'
 
 const NOMBRES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
@@ -55,7 +56,7 @@ export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos }) {
                 <span className="mejor-dia-nombre">{nombreDia(f)}</span>
                 {f.cadena ? (
                   <>
-                    <span className="mejor-dia-cadena">{f.cadena}</span>
+                    <span className="mejor-dia-cadena"><CadenaInsignia cadena={f.cadena} tam="xs" /> {f.cadena}</span>
                     <span className="mejor-dia-total">
                       {fmt(f.total_final)}
                       {f.reintegro > 0 && <span className="mejor-dia-promo"> con {f.mejor_promo}</span>}

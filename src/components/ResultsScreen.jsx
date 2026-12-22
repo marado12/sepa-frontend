@@ -3,16 +3,10 @@ import { BannerDatosViejos } from './CacheBanner'
 import { PrecioNormalizado } from './PrecioNormalizado'
 import './precio-normalizado.css'
 import MejorDia from './MejorDia'
+import { CadenaInsignia, CADENAS } from './Insignias'
 
-const CADENA_COLORS = {
-  'Jumbo':      '#00843D',
-  'Disco':      '#E30613',
-  'Vea':        '#F7A800',
-  'Coto':       '#E8001B',
-  'Día':        '#E3000F',
-  'Carrefour':  '#004B98',
-  'Chango Más': '#FF6B00',
-}
+// 22/12: los colores salen de las insignias, para que haya una sola tabla.
+const CADENA_COLORS = Object.fromEntries(Object.entries(CADENAS).map(([c, d]) => [c, d.fondo]))
 
 function fmt(n) {
   return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n)
@@ -385,7 +379,7 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
             {Object.entries(optimo.cadenas_usadas || {}).map(([cadena, prods]) => (
               <div key={cadena} className="optimo-cadena-group">
                 <div className="optimo-cadena-name">
-                  <span className="cadena-dot" style={{ background: CADENA_COLORS[cadena] || '#888' }} />
+                  <CadenaInsignia cadena={cadena} />
                   {cadena} <span className="optimo-cadena-count">({prods.length} {prods.length === 1 ? 'producto' : 'productos'})</span>
                 </div>
                 <div className="optimo-prods">
@@ -476,7 +470,7 @@ function FichaCadena({ ficha, expanded, onToggle }) {
         <div className="cadena-header">
           <div className="cadena-left">
             <div className="cadena-name">
-              <span className="cadena-dot" style={{ background: CADENA_COLORS[ficha.cadena] || '#888' }} />
+              <CadenaInsignia cadena={ficha.cadena} />
               {ficha.cadena}
             </div>
             <div className="cadena-items">ningún producto</div>
@@ -504,10 +498,7 @@ function FichaCadena({ ficha, expanded, onToggle }) {
       <div className="cadena-header">
         <div className="cadena-left">
           <div className="cadena-name">
-            <span
-              className="cadena-dot"
-              style={{ background: CADENA_COLORS[ficha.cadena] || '#888' }}
-            />
+            <CadenaInsignia cadena={ficha.cadena} />
             {ficha.cadena}
           </div>
           <div className="cadena-items">

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { API } from '../useCacheStatus'
+import { BancoInsignia } from './Insignias'
 
 const DIA_LABELS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
 
@@ -9,87 +10,10 @@ const MEDIO_LABELS = {
   billetera: { label: 'Billetera', icon: '📱' },
 }
 
-// ── SVG Logos de bancos ───────────────────────────────────────────────────────
-// Se usan inline SVG / img con URLs de logos públicos de alta disponibilidad.
-// Fallback: iniciales en color de marca.
-
+// 22/12: las insignias de bancos viven en Insignias.jsx (siglas propias, no logos
+// oficiales), compartidas con el inicio.
 function BancoLogo({ bancoId }) {
-  const logos = {
-    'Banco Nación': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="8" fill="#003087"/>
-        <text x="20" y="26" textAnchor="middle" fill="white" fontSize="13" fontWeight="bold" fontFamily="Arial">BNA</text>
-      </svg>
-    ),
-    'Banco Provincia': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="8" fill="#0071BC"/>
-        <text x="20" y="26" textAnchor="middle" fill="white" fontSize="11" fontWeight="bold" fontFamily="Arial">BPBA</text>
-      </svg>
-    ),
-    'Banco Galicia': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="8" fill="#E31837"/>
-        <text x="20" y="27" textAnchor="middle" fill="white" fontSize="14" fontWeight="bold" fontFamily="Arial">G</text>
-      </svg>
-    ),
-    'Banco Macro': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="8" fill="#FFD700"/>
-        <text x="20" y="27" textAnchor="middle" fill="#1a1a1a" fontSize="11" fontWeight="bold" fontFamily="Arial">MACRO</text>
-      </svg>
-    ),
-    'BBVA': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="8" fill="#004481"/>
-        <text x="20" y="27" textAnchor="middle" fill="white" fontSize="11" fontWeight="bold" fontFamily="Arial">BBVA</text>
-      </svg>
-    ),
-    'Banco Supervielle': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="8" fill="#6B2D8B"/>
-        <text x="20" y="27" textAnchor="middle" fill="white" fontSize="9" fontWeight="bold" fontFamily="Arial">SUPVL</text>
-      </svg>
-    ),
-    'Banco Santander': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="8" fill="#EC0000"/>
-        <text x="20" y="27" textAnchor="middle" fill="white" fontSize="9" fontWeight="bold" fontFamily="Arial">SANT.</text>
-      </svg>
-    ),
-    'Mercado Pago': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="20" fill="#00B1EA"/>
-        <text x="20" y="27" textAnchor="middle" fill="white" fontSize="12" fontWeight="bold" fontFamily="Arial">MP</text>
-      </svg>
-    ),
-    'Ualá': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="20" fill="#7B2FBE"/>
-        <text x="20" y="27" textAnchor="middle" fill="white" fontSize="12" fontWeight="bold" fontFamily="Arial">U</text>
-      </svg>
-    ),
-    'Personal Pay': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="20" fill="#00C2A8"/>
-        <text x="20" y="27" textAnchor="middle" fill="white" fontSize="10" fontWeight="bold" fontFamily="Arial">PAY</text>
-      </svg>
-    ),
-    'Naranja X': (
-      <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-        <rect width="40" height="40" rx="20" fill="#FF6200"/>
-        <text x="20" y="27" textAnchor="middle" fill="white" fontSize="12" fontWeight="bold" fontFamily="Arial">Nx</text>
-      </svg>
-    ),
-  }
-  return logos[bancoId] || (
-    <svg viewBox="0 0 40 40" width="36" height="36" xmlns="http://www.w3.org/2000/svg">
-      <rect width="40" height="40" rx="8" fill="#888"/>
-      <text x="20" y="27" textAnchor="middle" fill="white" fontSize="14" fontWeight="bold" fontFamily="Arial">
-        {bancoId?.[0] || '?'}
-      </text>
-    </svg>
-  )
+  return <BancoInsignia bancoId={bancoId} tam="lg" />
 }
 
 // ── Lógica: mejor promo gana (sin acumulación) ────────────────────────────────
