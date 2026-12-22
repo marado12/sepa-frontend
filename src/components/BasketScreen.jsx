@@ -6,6 +6,7 @@ import { API } from '../useCacheStatus'
 import { iconoProducto } from '../iconoProducto'
 import { copiaEjemplo } from '../miLista'
 import { CadenaInsignia } from './Insignias'
+import { registrar, textoBuscado } from '../metricas'
 
 const UNIDADES = ['unidad', 'kg', 'gramos', 'litro', 'ml', 'pack']
 
@@ -100,6 +101,8 @@ function useProductSearch(query) {
         )
         if (data.completo !== false) cacheSugerencias.set(qn, lista)
         setSuggestions(lista)
+        // Métricas: qué se busca y si aparece algo. Una vez por búsqueda (no en el reintento).
+        if (!reintento) registrar('busqueda_producto', { texto: textoBuscado(q), n_sugerencias: lista.length })
         // Algún súper no llegó a tiempo: el backend lo sigue buscando. Una vuelta más.
         if (data.completo === false && !reintento) {
           reintentoRef.current = setTimeout(() => pedir(pedido, true), 1500)

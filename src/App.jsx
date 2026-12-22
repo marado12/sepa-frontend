@@ -1,4 +1,3 @@
-import posthog from 'posthog-js'
 import { useState, useCallback, useEffect } from 'react'
 import HomeScreen from './components/HomeScreen'
 import ResultsScreen from './components/ResultsScreen'
@@ -8,8 +7,7 @@ import { useCacheStatus, API } from './useCacheStatus'
 import './index.css'
 import { leerMisBancos, guardarMisBancos, CUALQUIER_DIA } from './misBancos'
 import { leerMiLista, guardarMiLista, copiaEjemplo } from './miLista'
-
-posthog.init('phc_uEmS3FzSdncCKRCNPu82HChfR9mF77TKtPTThVVEuWt7', { api_host: 'https://eu.posthog.com' })
+import { registrar } from './metricas'
 
 const STORAGE_KEY = 'sepa_canasta_historial'
 const MAX_HISTORIAL = 5
@@ -65,7 +63,7 @@ function leerCanastaDesdHash() {
   }
 }
 
-// ── Métricas de PostHog ───────────────────────────────────────────────────────
+// ── Métricas de PostHog (la configuración está en metricas.js) ───────────────────────────────────────────────────────
 
 /**
  * Lo que se manda en `comparacion_completada`, derivado de `fichas`.
@@ -122,6 +120,11 @@ export default function App() {
   // poller contra /api/status, sin importar en qué pantalla esté el usuario.
   const cacheStatus = useCacheStatus()
 
+  // Métricas: qué pantallas se abren (la de "cargando" no cuenta).
+  useEffect(() => {
+    if (screen !== 'loading') registrar('pantalla', { nombre: screen })
+  }, [screen])
+
   // ── Leer canasta compartida desde hash al montar ──────────────────────────
   useEffect(() => {
     const itemsDesdeHash = leerCanastaDesdHash()
@@ -144,7 +147,7 @@ export default function App() {
     setScreen('loading')
     setError(null)
 
-    posthog.capture('comparacion_iniciada', {
+    registrar('comparacion_iniciada', {
       radio_km: radioKm,
       tiene_canasta_custom: !!canasta,
       dia_seleccionado: diaSeleccionado,
@@ -196,7 +199,7 @@ export default function App() {
       // Se guarda el pedido sin bancos: si después los cambia, se re-compara con los nuevos.
       setPendingCompareData({ data, body: { ...body, bancos_seleccionados: [] } })
       if (misBancos.length > 0) {
-        posthog.capture('comparacion_completada', {
+        registrar('comparacion_completada', {
           ...metricasComparacion(data),
           con_bancos: misBancos.length,
           bancos_guardados: true,
@@ -209,7 +212,7 @@ export default function App() {
       }
     } catch (e) {
       clearInterval(interval)
-      posthog.capture('comparacion_error', {
+      registrar('comparacion_error', {
         mensaje: e.message,
         tipo_ubicacion: 'gps',
       })
@@ -220,6 +223,12 @@ export default function App() {
 
   // ── Paso 2a: el usuario eligió bancos → re-comparar con promos ───────────
   const handleAplicarBancos = useCallback(async (bancosSeleccionados, recordar = true) => {
+    // Métricas: cuántos bancos y cuáles (solo el id del banco, nada de la persona).
+    registrar('bancos_elegidos', {
+      n_bancos: bancosSeleccionados.length,
+      bancos: bancosSeleccionados.map(b => b.banco_id),
+      desde_inicio: bancosDesdeInicio,
+    })
     if (recordar) {
       guardarMisBancos(bancosSeleccionados)
       setMisBancos(bancosSeleccionados)
@@ -249,13 +258,14 @@ export default function App() {
       }
 
       const data = await res.json()
-      posthog.capture('comparacion_completada', {
+      registrar('comparacion_completada', {
         ...metricasComparacion(data),
         con_bancos: bancosSeleccionados.length,
       })
       setResults(data)
       setScreen('results')
     } catch (e) {
+      registrar('comparacion_error', { mensaje: e.message, paso: 'bancos' })
       setError(e.message)
       setScreen('home')
     }
@@ -267,7 +277,7 @@ export default function App() {
     // Con bancos guardados, el resultado ya los trae: "volver" es volver a ese resultado.
     if (misBancos.length > 0 && results) { setScreen('results'); return }
     const { data } = pendingCompareData
-    posthog.capture('comparacion_completada', {
+    registrar('comparacion_completada', {
       ...metricasComparacion(data),
       con_bancos: 0,
       sin_promos: true,
@@ -278,6 +288,7 @@ export default function App() {
 
   // Al guardar desde BasketScreen: actualiza estado + persiste en historial
   const handleSaveCanasta = useCallback((items, nombre) => {
+    registrar('lista_guardada', { n_productos: items.length })
     setCanasta(items)
     guardarMiLista(items)
     guardarEnHistorial(items, nombre)
@@ -296,6 +307,7 @@ export default function App() {
       guardarMiLista(nueva)
       return nueva
     })
+    registrar('escaneo_agregado')
   }, [])
 
   if (screen === 'basket') {
