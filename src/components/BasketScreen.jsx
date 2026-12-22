@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { CantidadPackSelector, PrecioNormalizado } from "./PrecioNormalizado";
 import "./precio-normalizado.css";
 import CacheBanner from './CacheBanner'
 import { API } from '../useCacheStatus'
-import EscanerCodigo from './EscanerCodigo'
+import { iconoProducto } from '../iconoProducto'
 import { copiaEjemplo } from '../miLista'
 import { CadenaInsignia } from './Insignias'
 
@@ -355,15 +355,11 @@ function aplicarSugerencia(p, s) {
  */
 function FormularioProducto({
   className, item, setItem, bloqueada, setBloqueada, eligio, setEligio,
-  onSubmit, onCancel, submitLabel, onEscanear, avisoEscaner,
+  onSubmit, onCancel, submitLabel,
 }) {
   return (
     <div className={className}>
       <label className="add-label">Producto</label>
-      <button className="btn-secondary btn-escanear" type="button" onClick={onEscanear}>
-        📷 Escanear código de barras
-      </button>
-      {avisoEscaner && <p className="escaner-aviso">{avisoEscaner}</p>}
       <ProductoAutocompleteInput
         value={item.nombre}
         autoFocus
@@ -448,42 +444,8 @@ export default function BasketScreen({ cacheStatus, canasta, esEjemplo = false, 
   const [showHistorial, setShowHistorial] = useState(false)
   const [nombreCanasta, setNombreCanasta] = useState('')
   const [unidadBloqueada, setUnidadBloqueada] = useState(false)
-  // 22/12: escáner de código de barras
-  // false, 'alta' o 'edit': a qué formulario va el producto escaneado
-  const [escaneando, setEscaneando] = useState(false)
-  const [avisoEscaner, setAvisoEscaner] = useState(null)
-
-  const alDetectar = useCallback(async (codigo, modo) => {
-    setEscaneando(false)
-    setAvisoEscaner('Buscando el producto…')
-    try {
-      const r = await fetch(`${API}/api/producto-por-ean?ean=${encodeURIComponent(codigo)}`)
-      if (!r.ok) {
-        setAvisoEscaner('No encontré ese código en los supermercados. Escribí el nombre del producto.')
-        return
-      }
-      const d = await r.json()
-      const aplicar = p => ({
-        ...p,
-        nombre: d.nombre,
-        ean: d.ean,
-        marcas_aceptadas: d.marca ? [d.marca] : p.marcas_aceptadas,
-        unidad: UNIDAD_PRODUCTO_PUNTUAL,
-      })
-      if (modo === 'edit') {
-        setEditItem(aplicar)
-        setEditBloqueada(true)
-        setEditEligio(true)
-      } else {
-        setNewItem(aplicar)
-        setUnidadBloqueada(true)
-        setEligioProducto(true)
-      }
-      setAvisoEscaner(null)
-    } catch {
-      setAvisoEscaner('No pude buscar el código. Probá de nuevo o escribí el nombre.')
-    }
-  }, [])
+  // 22/12: el escáner salió de la lista: ahora es "Escanear un producto" en el inicio
+  // (EscanearProducto.jsx), que ofrece agregar el producto a la lista.
 
   // 22/12: si eligió un producto puntual de las sugerencias. Sin elegir, lo escrito
   // ("leche") se compara como genérico: la más barata de cada súper.
@@ -503,7 +465,6 @@ export default function BasketScreen({ cacheStatus, canasta, esEjemplo = false, 
     setEditItem(corregido)
     setEditEligio(puntual)
     setEditBloqueada(puntual && corregido.unidad === UNIDAD_PRODUCTO_PUNTUAL)
-    setAvisoEscaner(null)
   }
 
   const cancelEdit = () => {
@@ -538,7 +499,6 @@ export default function BasketScreen({ cacheStatus, canasta, esEjemplo = false, 
     setNewItem(ITEM_VACIO)
     setUnidadBloqueada(false)
     setEligioProducto(false)
-    setAvisoEscaner(null)
     setShowAdd(false)
   }
 
@@ -612,7 +572,7 @@ export default function BasketScreen({ cacheStatus, canasta, esEjemplo = false, 
 
       <div className="basket-summary">
         <span>{items.length === 0
-          ? 'Tu lista está vacía: agregá productos con el buscador o escaneando el código'
+          ? 'Tu lista está vacía: agregá productos con el buscador'
           : `${items.length} ${items.length === 1 ? 'producto' : 'productos'}`}</span>
       </div>
 
@@ -631,11 +591,10 @@ export default function BasketScreen({ cacheStatus, canasta, esEjemplo = false, 
                     onSubmit={saveEdit}
                     onCancel={cancelEdit}
                     submitLabel="Listo"
-                    onEscanear={() => { setAvisoEscaner(null); setEscaneando('edit') }}
-                    avisoEscaner={avisoEscaner}
                   />
                 ) : (
                   <>
+                    <span className="basket-item-icono" aria-hidden="true">{iconoProducto(item.nombre)}</span>
                     <button
                       type="button"
                       className="basket-item-info basket-item-info--editable"
@@ -679,20 +638,11 @@ export default function BasketScreen({ cacheStatus, canasta, esEjemplo = false, 
           onSubmit={addItem}
           onCancel={cerrarAlta}
           submitLabel="Agregar"
-          onEscanear={() => { setAvisoEscaner(null); setEscaneando('alta') }}
-          avisoEscaner={avisoEscaner}
         />
       ) : (
         <button className="btn-add-item" onClick={() => setShowAdd(true)}>
           + Agregar producto
         </button>
-      )}
-
-      {escaneando && (
-        <EscanerCodigo
-          onDetectado={codigo => alDetectar(codigo, escaneando)}
-          onCerrar={() => setEscaneando(false)}
-        />
       )}
 
       <div className="basket-footer">
