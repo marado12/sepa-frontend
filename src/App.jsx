@@ -146,7 +146,7 @@ export default function App() {
       radio_km: radioKm,
       tiene_canasta_custom: !!canasta,
       dia_seleccionado: diaSeleccionado,
-      tipo_ubicacion: loc.lat != null ? 'gps' : 'provincia',
+      tipo_ubicacion: 'gps',
     })
 
     const msgs = [
@@ -171,12 +171,9 @@ export default function App() {
         bancos_seleccionados: [],
         ...(diaSeleccionado !== null && { dia: diaSeleccionado }),
       }
-      if (loc.lat != null) {
-        body.lat = loc.lat
-        body.lon = loc.lon
-      } else {
-        body.provincia = loc.provincia
-      }
+      // Solo se compara cerca de la ubicación del usuario (ya no hay selector de provincia)
+      body.lat = loc.lat
+      body.lon = loc.lon
 
       const res = await fetch(`${API}/api/comparar`, {
         method: 'POST',
@@ -199,7 +196,7 @@ export default function App() {
       clearInterval(interval)
       posthog.capture('comparacion_error', {
         mensaje: e.message,
-        tipo_ubicacion: loc.lat != null ? 'gps' : 'provincia',
+        tipo_ubicacion: 'gps',
       })
       setError(e.message)
       setScreen('home')

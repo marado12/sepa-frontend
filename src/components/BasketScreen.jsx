@@ -490,10 +490,10 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     <div className="basket-screen">
       <div className="basket-topbar">
         <button className="back-btn" onClick={onBack}>← Volver</button>
-        <h2 className="basket-title">Mi Canasta</h2>
+        <h2 className="basket-title">Mi lista de supermercado</h2>
         <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
           <button className="back-btn" onClick={clearAll} title="Borrar todos los productos">🗑</button>
-          <button className="back-btn" onClick={resetDefault} title="Restablecer canasta default">↺</button>
+          <button className="back-btn" onClick={resetDefault} title="Restablecer lista de ejemplo">↺</button>
         </div>
       </div>
 
