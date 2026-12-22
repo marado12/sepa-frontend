@@ -158,10 +158,10 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
               <button
                 className={`dia-btn dia-btn-cualquiera${diaSeleccionado === CUALQUIER_DIA ? ' dia-btn-active' : ''}`}
                 onClick={() => onDiaChange(CUALQUIER_DIA)}
-                title="Buscamos el día de la semana en que tu lista sale más barata con tus bancos"
+                title="Buscamos el día de la semana en que tu lista sale más barata con tus bancos, mirando todos los súper"
               >
-                <span className="dia-btn-label">Cualquier día</span>
-                <span className="dia-btn-fecha">el que más convenga</span>
+                <span className="dia-btn-label">📅 Mejor día</span>
+                <span className="dia-btn-fecha">el más barato de la semana</span>
               </button>
               {dias.map(d => (
                 <button
