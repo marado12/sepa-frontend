@@ -1751,6 +1751,8 @@ body {
   font-size: 0.92rem;
 }
 .mejor-dia-titulo { margin: 0 0 0.6rem; }
+/* 22/12 (6ta vuelta): con "Cualquier día", esta tarjeta reemplaza al aviso verde */
+.mejor-dia-caja-elegido { background: var(--verde-light); border: 1.5px solid var(--verde); }
 .mejor-dia-lista { list-style: none; margin: 0; padding: 0; }
 .mejor-dia-fila {
   display: grid; grid-template-columns: 7.5rem 1fr auto; gap: 0.5rem;

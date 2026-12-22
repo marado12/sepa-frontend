@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { BannerDatosViejos } from './CacheBanner'
 import { PrecioNormalizado } from './PrecioNormalizado'
 import './precio-normalizado.css'
-import MejorDia, { DiaElegido } from './MejorDia'
+import MejorDia, { DiaElegido, diaUnificado } from './MejorDia'
 import { CadenaInsignia, CADENAS } from './Insignias'
 import { registrar } from '../metricas'
 
@@ -263,7 +263,8 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
       {/* 22/12: qué día de la semana conviene con los bancos del usuario.
           5ta vuelta: arriba de todo, pegado al día elegido (antes estaba debajo de los avisos). */}
       <MejorDia mejorDia={results.mejor_dia} tieneBancos={tieneBancos} onElegirBancos={onRecompare}
-                abiertoAlInicio={!!results.cualquier_dia} />
+                abiertoAlInicio={!!results.cualquier_dia}
+                diaElegido={diaUnificado(results, tieneBancos)} />
 
       {/* El aviso de precios viejos va acá arriba, pegado a los precios. Abajo
           del todo ya existe la fecha en letra chica, pero cuando los datos son

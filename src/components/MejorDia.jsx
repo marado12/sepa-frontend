@@ -55,7 +55,7 @@ function nombreDia(f) {
  * 22/12 (5ta vuelta): cada día es la compra más barata posible mirando todos los
  * súper, en uno solo o repartida en dos (el backend reparte solo si ahorra $1.000 o más).
  */
-export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos, abiertoAlInicio = false }) {
+export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos, abiertoAlInicio = false, diaElegido = false }) {
   const [abierto, setAbierto] = useState(abiertoAlInicio)
 
   return (
@@ -77,12 +77,13 @@ export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos, abiert
           </p>
         </div>
       ) : (
-        <div className="mejor-dia-caja">
+        <div className={`mejor-dia-caja${diaElegido ? ' mejor-dia-caja-elegido' : ''}`}>
           <p className="mejor-dia-titulo">
             {mejorDia.mejor.en_dias === 0 || !(mejorDia.ahorro_vs_hoy > 0)
               ? <>Hoy ya es el mejor día: <strong>{dondeTexto(mejorDia.mejor)}</strong>, {fmt(mejorDia.mejor.total_final)}.</>
               : <>Te conviene ir el <strong>{nombreDia(mejorDia.mejor)}</strong> a <strong>{dondeTexto(mejorDia.mejor)}</strong>:
-                  {' '}{fmt(mejorDia.mejor.total_final)}, {fmt(mejorDia.ahorro_vs_hoy)} menos que hoy.</>}
+                  {' '}{fmt(mejorDia.mejor.total_final)}, {fmt(mejorDia.ahorro_vs_hoy)} menos que hoy.
+                  {diaElegido && <> Los resultados de abajo son para ese día.</>}</>}
           </p>
           <Reparto fila={mejorDia.mejor} />
           <ul className="mejor-dia-lista">
@@ -118,6 +119,11 @@ export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos, abiert
   )
 }
 
+/** Con "Cualquier día" y un día elegido, todo va en una sola tarjeta (la de MejorDia). */
+export function diaUnificado(results, tieneBancos) {
+  return !!(results?.cualquier_dia && results.dia_elegido && results.mejor_dia && tieneBancos)
+}
+
 /**
  * 22/12 (4ta vuelta): con "Cualquier día" el backend compara el día que más conviene
  * (`dia_elegido`). Este aviso va arriba de los resultados para que se lea primero.
@@ -125,6 +131,9 @@ export default function MejorDia({ mejorDia, tieneBancos, onElegirBancos, abiert
 export function DiaElegido({ results, tieneBancos, onElegirBancos }) {
   if (!results?.cualquier_dia) return null
   const e = results.dia_elegido
+  // 22/12 (6ta vuelta): si hay día elegido, la tarjeta de MejorDia ya dice lo mismo
+  // (y más). Mostrar las dos repetía título y reparto. Ver `diaUnificado`.
+  if (diaUnificado(results, tieneBancos)) return null
   if (!e) {
     return (
       <div className="dia-elegido">
