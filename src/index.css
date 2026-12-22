@@ -1084,6 +1084,20 @@ body {
 }
 .btn-unlock:hover { color: var(--verde); border-color: var(--verde); }
 
+/* "Elegir marca" opcional en el alta de un producto genérico */
+.btn-link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--verde);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-link:hover { text-decoration: underline; }
+
 /* ── Banner estado cache ── */
 .cache-banner {
   display: flex;

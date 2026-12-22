@@ -357,6 +357,16 @@ function FormularioProducto({
   className, item, setItem, bloqueada, setBloqueada, eligio, setEligio,
   onSubmit, onCancel, submitLabel,
 }) {
+  // 22/12: con las sugerencias, la marca ya viene con el producto elegido. El campo Marca
+  // queda escondido detrás de "Elegir marca", que solo aparece si escribió algo genérico
+  // ("leche") sin tocar una sugerencia. Si ya tiene marcas cargadas, se muestra abierto.
+  const [verMarca, setVerMarca] = useState(false)
+  const texto = item.nombre.trim()
+  const tieneMarcas = (item.marcas_aceptadas || []).length > 0
+  useEffect(() => { if (!texto) setVerMarca(false) }, [texto])
+  const mostrarMarca = !eligio && (verMarca || tieneMarcas)
+  const ofrecerMarca = !eligio && !mostrarMarca && texto.length >= 2
+
   return (
     <div className={className}>
       <label className="add-label">Producto</label>
@@ -383,15 +393,22 @@ function FormularioProducto({
         </p>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <label className="add-label">
-          Marca <span className="hint">(opcional — dejá vacío para la más barata de cualquier marca)</span>
-        </label>
-        <MarcasInput
-          value={item.marcas_aceptadas || []}
-          onChange={(val) => setItem(p => ({ ...p, marcas_aceptadas: val }))}
-        />
-      </div>
+      {ofrecerMarca && (
+        <button type="button" className="btn-link" onClick={() => setVerMarca(true)}>
+          + Elegir marca
+        </button>
+      )}
+      {mostrarMarca && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label className="add-label">
+            Marca <span className="hint">(opcional — dejá vacío para la más barata de cualquier marca)</span>
+          </label>
+          <MarcasInput
+            value={item.marcas_aceptadas || []}
+            onChange={(val) => setItem(p => ({ ...p, marcas_aceptadas: val }))}
+          />
+        </div>
+      )}
 
       <label className="add-label">
         Cantidad <span className="hint">(opcional — si no la cambiás, es 1)</span>
