@@ -50,15 +50,15 @@ export const DOMINIOS_BANCOS = {
   'Banco Macro':       'macro.com.ar',
   'BBVA':              'bbva.com.ar',
   'Banco Santander':   'santander.com.ar',
-  'Banco Supervielle': 'supervielle.com.ar',
+  'Banco Supervielle': 'www.supervielle.com.ar',
   'Mercado Pago':      'mercadopago.com.ar',
   'Ualá':              'uala.com.ar',
   'Personal Pay':      'personalpay.com.ar',
   'Naranja X':         'naranjax.com',
-  'ICBC':              'icbc.com.ar',
+  'ICBC':              'www.icbc.com.ar',
   'Banco Ciudad':      'bancociudad.com.ar',
-  'Banco Credicoop':   'bancocredicoop.coop',
-  'Banco Patagonia':   'bancopatagonia.com.ar',
+  'Banco Credicoop':   'www.bancocredicoop.coop',
+  'Banco Patagonia':   'www.bancopatagonia.com.ar',
   'Carrefour Banco':   'carrefourbanco.com.ar',
   'MODO':              'modo.com.ar',
 }
@@ -99,9 +99,10 @@ export function BancoInsignia({ bancoId, tam = 'lg' }) {
       src={urlLogo(dominio)}
       alt=""
       title={bancoId}
-      loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFallo(true)}
+      // Si el sitio no tiene ícono, Google devuelve un globo genérico de 16 px: siglas.
+      onLoad={e => { if (e.currentTarget.naturalWidth <= 16) setFallo(true) }}
     />
   )
 }
