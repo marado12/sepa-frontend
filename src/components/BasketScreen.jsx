@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { CantidadPackSelector, PrecioNormalizado } from "./PrecioNormalizado";
 import "./precio-normalizado.css";
 import CacheBanner from './CacheBanner'
 import { API } from '../useCacheStatus'
+import EscanerCodigo from './EscanerCodigo'
 
 const UNIDADES = ['unidad', 'kg', 'gramos', 'litro', 'ml', 'pack']
 
@@ -12,6 +13,7 @@ const ITEM_VACIO = {
   unidad: 'unidad',
   categoria: 'Otro',
   marcas_aceptadas: [],
+  ean: '',
 }
 
 function detectarUnidad(desc) {
@@ -178,6 +180,34 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   const [showHistorial, setShowHistorial] = useState(false)
   const [nombreCanasta, setNombreCanasta] = useState('')
   const [unidadBloqueada, setUnidadBloqueada] = useState(false)
+  // 22/12: escáner de código de barras
+  const [escaneando, setEscaneando] = useState(false)
+  const [avisoEscaner, setAvisoEscaner] = useState(null)
+
+  const alDetectar = useCallback(async (codigo) => {
+    setEscaneando(false)
+    setAvisoEscaner('Buscando el producto…')
+    try {
+      const r = await fetch(`${API}/api/producto-por-ean?ean=${encodeURIComponent(codigo)}`)
+      if (!r.ok) {
+        setAvisoEscaner('No encontré ese código en los supermercados. Escribí el nombre del producto.')
+        return
+      }
+      const d = await r.json()
+      const unidadDetectada = detectarUnidad(d.nombre)
+      setNewItem(p => ({
+        ...p,
+        nombre: d.nombre,
+        ean: d.ean,
+        marcas_aceptadas: d.marca ? [d.marca] : p.marcas_aceptadas,
+        ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
+      }))
+      setUnidadBloqueada(!!unidadDetectada)
+      setAvisoEscaner(null)
+    } catch {
+      setAvisoEscaner('No pude buscar el código. Probá de nuevo o escribí el nombre.')
+    }
+  }, [])
 
   const suggestionsRef = useRef(null)
 
@@ -248,6 +278,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     setNewItem(p => ({
       ...p,
       nombre,
+      ean: '',
       ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
     }))
     setUnidadBloqueada(!!unidadDetectada)
@@ -263,6 +294,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     }])
     setNewItem(ITEM_VACIO)
     setUnidadBloqueada(false)
+    setAvisoEscaner(null)
     setShowAdd(false)
   }
 
@@ -291,12 +323,9 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     )
   }
 
-  const byCategory = items.reduce((acc, item, idx) => {
-    const cat = item.categoria || 'Otro'
-    if (!acc[cat]) acc[cat] = []
-    acc[cat].push({ ...item, _idx: idx })
-    return acc
-  }, {})
+  // 22/12 (roadmap 2.4): sin categorías en la interfaz. Los productos nuevos caían
+  // todos en "Otro". El campo `categoria` sigue en los datos; solo no se muestra.
+  const itemsConIdx = items.map((item, idx) => ({ ...item, _idx: idx }))
 
   return (
     <div className="basket-screen">
@@ -336,10 +365,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
       </div>
 
       <div className="basket-list">
-        {Object.entries(byCategory).map(([cat, catItems]) => (
-          <div key={cat} className="basket-category">
-            <div className="basket-cat-header">{cat}</div>
-            {catItems.map(item => (
+        {itemsConIdx.map(item => (
               <div key={item._idx} className="basket-item">
                 {editingIdx === item._idx ? (
                   <div className="basket-item-edit">
@@ -403,17 +429,25 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
                   </>
                 )}
               </div>
-            ))}
-          </div>
         ))}
       </div>
 
       {showAdd ? (
         <div className="add-item-form">
+          <label className="add-label">Producto</label>
+          <button className="btn-secondary btn-escanear" type="button"
+                  onClick={() => { setAvisoEscaner(null); setEscaneando(true) }}>
+            📷 Escanear código de barras
+          </button>
+          {avisoEscaner && <p className="escaner-aviso">{avisoEscaner}</p>}
+          {escaneando && (
+            <EscanerCodigo onDetectado={alDetectar} onCerrar={() => setEscaneando(false)} />
+          )}
           <ProductoAutocompleteInput
             value={newItem.nombre}
             onChange={nombre => {
-              setNewItem(p => ({ ...p, nombre }))
+              // Si cambia el nombre a mano, ya no es el producto escaneado.
+              setNewItem(p => ({ ...p, nombre, ean: '' }))
               setUnidadBloqueada(false)
             }}
             onSelectSuggestion={selectSuggestion}
@@ -421,7 +455,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <label className="add-label">
-              Marcas <span className="hint">(opcional — dejá vacío para la más barata de cualquier marca)</span>
+              Marca <span className="hint">(opcional — dejá vacío para la más barata de cualquier marca)</span>
             </label>
             <MarcasInput
               value={newItem.marcas_aceptadas}
@@ -429,6 +463,9 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
             />
           </div>
 
+          <label className="add-label">
+            Cantidad <span className="hint">(opcional — si no la cambiás, es 1)</span>
+          </label>
           <div className="add-row">
             <input
               type="number"
@@ -444,7 +481,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
               value={newItem.unidad}
               onChange={e => setNewItem(p => ({ ...p, unidad: e.target.value }))}
               disabled={unidadBloqueada}
-              title={unidadBloqueada ? 'Unidad detectada automáticamente desde SEPA' : ''}
+              title={unidadBloqueada ? 'Unidad tomada del nombre del producto. Tocá ✎ para cambiarla.' : ''}
             >
               {UNIDADES.map(u => <option key={u}>{u}</option>)}
             </select>
@@ -460,7 +497,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
 
           <div className="add-actions">
             <button className="btn-primary" onClick={addItem}>Agregar</button>
-            <button className="btn-secondary" onClick={() => { setShowAdd(false); setNewItem(ITEM_VACIO); setUnidadBloqueada(false) }}>Cancelar</button>
+            <button className="btn-secondary" onClick={() => { setShowAdd(false); setNewItem(ITEM_VACIO); setUnidadBloqueada(false); setAvisoEscaner(null) }}>Cancelar</button>
           </div>
         </div>
       ) : (

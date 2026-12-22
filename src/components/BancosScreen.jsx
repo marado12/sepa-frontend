@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
-
-const API = import.meta.env.VITE_API_URL || 'https://sepa-backend-bk88.onrender.com'
+import { API } from '../useCacheStatus'
 
 const DIA_LABELS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
 
@@ -104,6 +103,8 @@ export function calcularMejorPromo(total, todasPromos, dia, cadena) {
 
   for (const p of todasPromos) {
     if (p.descuento_pct <= 0) continue
+    // 22/12: debajo de la compra mínima la promo no aplica (igual que en el backend)
+    if (p.compra_minima > 0 && total < p.compra_minima) continue
     // Filtrar por día si aplica
     if (p.dias_semana && p.dias_semana.length > 0 && !p.dias_semana.includes(dia)) continue
     // Filtrar por cadena si aplica
@@ -361,6 +362,9 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
 }
 
 // ── Fallback si la API no responde ────────────────────────────────────────────
+// 22/12: el fallback ya no trae promos escritas a mano (eran de mayo y se mostraban
+// como vigentes). Si el backend no responde, se eligen bancos igual y las promos llegan
+// con la comparación, desde la tabla del backend, que vence sola.
 const BANCOS_FALLBACK = [
   {
     id: 'Banco Nación',
@@ -369,12 +373,9 @@ const BANCOS_FALLBACK = [
     es_billetera: false,
     nota: 'Requiere tarjeta de crédito BNA o pago con QR MODO',
     cadenas_principales: ['Carrefour', 'Chango Más', 'Coto', 'Disco', 'Vea', 'Jumbo', 'Día'],
-    tiene_promo_hoy: true,
+    tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'BNA 30% Miércoles Carrefour', descuento_pct: 30, tope_reintegro: 12000, cadenas_aplica: ['Carrefour'], dias_semana: [2], medio: 'credito', cuotas_sin_interes: 0 },
-      { nombre: 'BNA 20% Lunes Chango Más', descuento_pct: 20, tope_reintegro: 25000, cadenas_aplica: ['Chango Más'], dias_semana: [0], medio: 'credito', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'Banco Provincia',
@@ -383,13 +384,9 @@ const BANCOS_FALLBACK = [
     es_billetera: false,
     nota: 'Cuenta DNI (débito/saldo). Solo válido en Provincia de Buenos Aires',
     cadenas_principales: ['Carrefour', 'Chango Más', 'Coto', 'Día'],
-    tiene_promo_hoy: true,
+    tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'CuentaDNI 30% Jueves Coto', descuento_pct: 30, tope_reintegro: 0, cadenas_aplica: ['Coto'], dias_semana: [3], medio: 'debito', cuotas_sin_interes: 0 },
-      { nombre: 'CuentaDNI 20% Jueves Chango Más', descuento_pct: 20, tope_reintegro: 0, cadenas_aplica: ['Chango Más'], dias_semana: [3], medio: 'debito', cuotas_sin_interes: 0 },
-      { nombre: 'CuentaDNI 10% Miércoles Carrefour', descuento_pct: 10, tope_reintegro: 0, cadenas_aplica: ['Carrefour'], dias_semana: [2], medio: 'debito', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'Banco Galicia',
@@ -398,11 +395,9 @@ const BANCOS_FALLBACK = [
     es_billetera: false,
     nota: '12 cuotas sin interés en Cencosud (Jumbo, Disco, Vea)',
     cadenas_principales: ['Jumbo', 'Disco', 'Vea'],
-    tiene_promo_hoy: true,
+    tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'Galicia 12 cuotas s/i Cencosud', descuento_pct: 0, tope_reintegro: 0, cadenas_aplica: ['Jumbo', 'Disco', 'Vea'], dias_semana: [], medio: 'credito', cuotas_sin_interes: 12 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'Banco Macro',
@@ -411,12 +406,9 @@ const BANCOS_FALLBACK = [
     es_billetera: false,
     nota: 'Promos en supermercados seleccionados',
     cadenas_principales: ['Carrefour', 'Jumbo', 'Disco'],
-    tiene_promo_hoy: true,
+    tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'Macro 25% Martes Carrefour', descuento_pct: 25, tope_reintegro: 15000, cadenas_aplica: ['Carrefour'], dias_semana: [1], medio: 'credito', cuotas_sin_interes: 0 },
-      { nombre: 'Macro 20% Jueves Cencosud', descuento_pct: 20, tope_reintegro: 20000, cadenas_aplica: ['Jumbo', 'Disco', 'Vea'], dias_semana: [3], medio: 'credito', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'BBVA',
@@ -427,10 +419,7 @@ const BANCOS_FALLBACK = [
     cadenas_principales: ['Carrefour', 'Coto', 'Jumbo'],
     tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'BBVA 20% Viernes Carrefour', descuento_pct: 20, tope_reintegro: 15000, cadenas_aplica: ['Carrefour'], dias_semana: [4], medio: 'credito', cuotas_sin_interes: 0 },
-      { nombre: 'BBVA 15% Miércoles Coto', descuento_pct: 15, tope_reintegro: 10000, cadenas_aplica: ['Coto'], dias_semana: [2], medio: 'debito', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'Banco Supervielle',
@@ -441,9 +430,7 @@ const BANCOS_FALLBACK = [
     cadenas_principales: ['Jumbo', 'Disco', 'Vea', 'Chango Más'],
     tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'Supervielle 20% Martes Cencosud', descuento_pct: 20, tope_reintegro: 25000, cadenas_aplica: ['Jumbo', 'Disco', 'Vea', 'Chango Más'], dias_semana: [1], medio: 'debito', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'Banco Santander',
@@ -454,9 +441,7 @@ const BANCOS_FALLBACK = [
     cadenas_principales: ['Carrefour', 'Día'],
     tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'Santander 20% Lunes Carrefour', descuento_pct: 20, tope_reintegro: 12000, cadenas_aplica: ['Carrefour'], dias_semana: [0], medio: 'credito', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   // ── Billeteras virtuales ───────────────────────────────────────────────────
   {
@@ -466,11 +451,9 @@ const BANCOS_FALLBACK = [
     es_billetera: true,
     nota: 'Promo variable — verificar en la app antes de ir al super',
     cadenas_principales: ['Carrefour', 'Coto', 'Día', 'Vea', 'Chango Más'],
-    tiene_promo_hoy: true,
+    tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'MercadoPago 25% QR', descuento_pct: 25, tope_reintegro: 5000, cadenas_aplica: ['Carrefour', 'Coto', 'Día', 'Vea', 'Chango Más'], dias_semana: [], medio: 'billetera', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'Ualá',
@@ -479,11 +462,9 @@ const BANCOS_FALLBACK = [
     es_billetera: true,
     nota: 'Pagá con QR en el super. Promos variables según convenio',
     cadenas_principales: ['Carrefour', 'Día', 'Chango Más'],
-    tiene_promo_hoy: true,
+    tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'Ualá 20% QR supermercados', descuento_pct: 20, tope_reintegro: 3000, cadenas_aplica: ['Carrefour', 'Día', 'Chango Más'], dias_semana: [], medio: 'billetera', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'Personal Pay',
@@ -494,9 +475,7 @@ const BANCOS_FALLBACK = [
     cadenas_principales: ['Carrefour', 'Jumbo', 'Disco'],
     tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'Personal Pay 15% QR', descuento_pct: 15, tope_reintegro: 4000, cadenas_aplica: ['Carrefour', 'Jumbo', 'Disco'], dias_semana: [], medio: 'billetera', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
   {
     id: 'Naranja X',
@@ -505,11 +484,8 @@ const BANCOS_FALLBACK = [
     es_billetera: true,
     nota: 'Tarjeta y billetera. Promos frecuentes en supermercados',
     cadenas_principales: ['Carrefour', 'Coto', 'Día'],
-    tiene_promo_hoy: true,
+    tiene_promo_hoy: false,
     promos_hoy: [],
-    todas_promos: [
-      { nombre: 'Naranja X 30% Miércoles', descuento_pct: 30, tope_reintegro: 8000, cadenas_aplica: ['Carrefour', 'Coto', 'Día'], dias_semana: [2], medio: 'billetera', cuotas_sin_interes: 0 },
-      { nombre: 'Naranja X 15% resto de días', descuento_pct: 15, tope_reintegro: 4000, cadenas_aplica: ['Carrefour', 'Coto', 'Día'], dias_semana: [], medio: 'credito', cuotas_sin_interes: 0 },
-    ],
+    todas_promos: [],
   },
 ]
