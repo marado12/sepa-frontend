@@ -3,6 +3,7 @@ import CacheBanner from './CacheBanner'
 import { API, fechaCorta } from '../useCacheStatus'
 import { mejorPctPorDia } from '../misBancos'
 import { BancoInsignia } from './Insignias'
+import EscanearProducto from './EscanearProducto'
 
 function mensajeErrorUbicacion(err) {
   // 1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
@@ -77,9 +78,11 @@ function leyendaDatos(estado) {
 }
 
 export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onCompare, onEditBasket, error, diaSeleccionado, onDiaChange,
-                                    misBancos = [], onEditarBancos, tieneLista = false }) {
+                                    misBancos = [], onEditarBancos, tieneLista = false,
+                                    cantidadLista = 0, onAgregarALista }) {
   const [geoError, setGeoError] = useState(null)
   const [loadingGeo, setLoadingGeo] = useState(false)
+  const [escaneando, setEscaneando] = useState(false)
 
   const dias = useDias()
   const pctPorDia = useMejorPctPorDia(misBancos)
@@ -126,6 +129,23 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
             ? <><span className="btn-spinner" /> Obteniendo ubicación...</>
             : <><span className="icon-loc">◎</span> {geoError ? 'Reintentar con mi ubicación' : 'Comparar cerca mío'}</>
           }
+        </button>
+
+        {/* 22/12: la lista y el escáner, arriba y a la vista (antes la lista era un
+            botón punteado al fondo y el escáner estaba dentro del alta de la lista). */}
+        <button className="btn-lista-home" onClick={onEditBasket}>
+          <span className="btn-lista-home-icono" aria-hidden="true">🛒</span>
+          <span className="btn-lista-home-texto">
+            <strong>{tieneLista ? 'Mi lista de supermercado' : 'Crear lista de supermercado'}</strong>
+            <span>{tieneLista
+              ? `${cantidadLista} ${cantidadLista === 1 ? 'producto' : 'productos'} · tocá para editarla`
+              : 'Armá tu compra y comparala en todos los súper'}</span>
+          </span>
+          <span className="btn-lista-home-flecha" aria-hidden="true">›</span>
+        </button>
+
+        <button className="btn-secondary btn-escanear-home" onClick={() => setEscaneando(true)}>
+          📷 Escanear un producto
         </button>
 
         <div className="radio-section">
@@ -180,13 +200,11 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
             </button>
           )}
         </div>
-
-        <div className="divider" />
-
-        <button className="btn-ghost" onClick={onEditBasket}>
-          {tieneLista ? '✏ Editar lista de supermercado' : '+ Crear lista de supermercado'}
-        </button>
       </main>
+
+      {escaneando && (
+        <EscanearProducto onAgregar={onAgregarALista} onCerrar={() => setEscaneando(false)} />
+      )}
 
       <footer className="home-footer">
         <p>Datos: <strong>precios online</strong> · se consultan al comparar</p>

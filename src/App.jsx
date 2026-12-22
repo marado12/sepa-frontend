@@ -282,6 +282,20 @@ export default function App() {
     setScreen('home')
   }, [setCanasta])
 
+  // 22/12: producto escaneado desde el inicio. Sin lista propia, arranca una lista nueva
+  // con ese producto (no se mezcla con el ejemplo). Si ya estaba (mismo código), suma uno.
+  const handleAgregarALista = useCallback((item) => {
+    setCanasta(prev => {
+      const base = prev || []
+      const i = item.ean ? base.findIndex(p => p.ean === item.ean) : -1
+      const nueva = i >= 0
+        ? base.map((p, idx) => idx === i ? { ...p, cantidad: (p.cantidad || 1) + 1 } : p)
+        : [...base, item]
+      guardarMiLista(nueva)
+      return nueva
+    })
+  }, [])
+
   if (screen === 'basket') {
     return (
       <BasketScreen
@@ -352,6 +366,8 @@ export default function App() {
       onCompare={handleCompare}
       onEditBasket={() => setScreen('basket')}
       tieneLista={!!canasta}
+      cantidadLista={canasta?.length || 0}
+      onAgregarALista={handleAgregarALista}
       error={error}
       diaSeleccionado={diaSeleccionado}
       onDiaChange={setDiaSeleccionado}
