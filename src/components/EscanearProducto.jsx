@@ -3,6 +3,7 @@ import EscanerCodigo from './EscanerCodigo'
 import { API } from '../useCacheStatus'
 import { CadenaInsignia } from './Insignias'
 import { iconoProducto } from '../iconoProducto'
+import { registrar } from '../metricas'
 
 /**
  * 22/12: "Escanear un producto" desde el inicio.
@@ -25,14 +26,18 @@ export default function EscanearProducto({ onAgregar, onCerrar }) {
     try {
       const r = await fetch(`${API}/api/producto-por-ean?ean=${encodeURIComponent(codigo)}`)
       if (!r.ok) {
+        registrar('escaneo', { resultado: 'no_encontrado' })
         setError('No encontré ese código en los supermercados online.')
         setEstado('error')
         return
       }
-      setProducto(await r.json())
+      const p = await r.json()
+      registrar('escaneo', { resultado: 'encontrado', n_super: (p.precios || []).length })
+      setProducto(p)
       setAgregado(false)
       setEstado('resultado')
     } catch {
+      registrar('escaneo', { resultado: 'error_red' })
       setError('No pude buscar el código. Revisá la conexión y probá de nuevo.')
       setEstado('error')
     }

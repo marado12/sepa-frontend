@@ -4,6 +4,7 @@ import { PrecioNormalizado } from './PrecioNormalizado'
 import './precio-normalizado.css'
 import MejorDia, { DiaElegido } from './MejorDia'
 import { CadenaInsignia, CADENAS } from './Insignias'
+import { registrar } from '../metricas'
 
 // 22/12: los colores salen de las insignias, para que haya una sola tabla.
 const CADENA_COLORS = Object.fromEntries(Object.entries(CADENAS).map(([c, d]) => [c, d.fondo]))
@@ -163,6 +164,7 @@ function useShareButton() {
 
   const triggerShare = async (url) => {
     const ok = await copyToClipboard(url)
+    registrar('resultado_compartido', { ok, de_una_cadena: url.includes('#resultado=') })
     setMsg(ok ? 'copiado' : 'error')
     setTimeout(() => setMsg(null), 2500)
   }

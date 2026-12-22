@@ -93,7 +93,7 @@ compartida entre MB2 y M1; C solo cae con M1.
 
 ## Cosas a no "arreglar"
 
-- **La key de PostHog en `App.jsx:10` es pública por diseño** (`phc_...` es una project API
+- **La key de PostHog en `src/metricas.js` es pública por diseño** (`phc_...` es una project API
   key de PostHog, va en el cliente). No es un secreto filtrado, no la muevas a una variable
   de entorno pensando que lo es.
 - **`VITE_API_URL` tiene que llevar el prefijo `VITE_`**: Vite solo expone al cliente las
@@ -143,3 +143,17 @@ salir a buscar el bug.
 - Filas nuevas (`FilaSugerencia`): foto del producto, nombre en dos líneas, marca, el precio en
   cada súper como píldoras (la más barata en verde) y "desde $X" a la derecha. Mientras busca,
   filas esqueleto. En edición el formulario ocupa todo el ancho (`.basket-item-edit`).
+
+## 22/12: métricas de uso (PostHog)
+
+- Todo en `src/metricas.js`: `posthog.init` y `registrar(evento, props)`, que nunca tira error.
+  No llames a `posthog` directo desde los componentes.
+- Privacidad: sin `identify`, sin cookies (`persistence: 'localStorage'`), sin autocaptura,
+  sin grabación de sesiones, respeta Do Not Track. Nunca mandar lat/lon ni la lista entera.
+  La IP la ve PostHog; se descarta con "Discard client IP data" en el proyecto de PostHog.
+- Eventos: `$pageview` (automático), `pantalla` {nombre}, `comparacion_iniciada`,
+  `comparacion_completada`, `comparacion_error` {paso}, `busqueda_producto` {texto, n_sugerencias}
+  (texto pasado por `textoBuscado`: sin tildes, ≤40 letras, números de 5+ dígitos tapados),
+  `escaneo` {resultado, n_super}, `escaneo_agregado`, `lista_guardada` {n_productos},
+  `bancos_elegidos` {n_bancos, bancos}, `resultado_compartido`.
+- Se ven en eu.posthog.com (proyecto de la clave de arriba).
