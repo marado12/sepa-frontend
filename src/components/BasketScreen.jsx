@@ -29,34 +29,53 @@ function useProductSearch(query) {
   const [suggestions, setSuggestions] = useState([])
   const [searching, setSearching] = useState(false)
   const debounceRef = useRef(null)
+  const pedidoRef = useRef(0)
 
   useEffect(() => {
-    if (query.length < 2) {
+    const q = query.trim()
+    clearTimeout(debounceRef.current)
+    if (q.length < 3) {
+      pedidoRef.current += 1
       setSuggestions([])
+      setSearching(false)
       return
     }
-    clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(async () => {
+      // 22/12: las sugerencias vienen de las tiendas online y pueden tardar; si el
+      // usuario siguió escribiendo, una respuesta vieja no pisa a la nueva.
+      const pedido = ++pedidoRef.current
       setSearching(true)
       try {
-        const res = await fetch(`${API}/api/buscar-productos?q=${encodeURIComponent(query)}&limite=8`)
+        const res = await fetch(`${API}/api/buscar-productos?q=${encodeURIComponent(q)}&limite=8`)
         const data = await res.json()
+        if (pedido !== pedidoRef.current) return
         setSuggestions(
           (data.sugerencias || []).map(s =>
             typeof s === 'string' ? { nombre: s, variantes: null } : s
           )
         )
       } catch {
-        setSuggestions([])
+        if (pedido === pedidoRef.current) setSuggestions([])
       } finally {
-        setSearching(false)
+        if (pedido === pedidoRef.current) setSearching(false)
       }
-    }, 300)
+    }, 350)
 
     return () => clearTimeout(debounceRef.current)
   }, [query])
 
   return { suggestions, searching }
+}
+
+const formatoPesos = (n) => `$${Math.round(n).toLocaleString('es-AR')}`
+
+function detalleSugerencia(s) {
+  if (s.precio_desde != null) {
+    const porKg = (s.unidad_medida || '').toLowerCase() === 'kg' ? '/kg' : ''
+    const enCuantos = s.variantes > 1 ? ` · está en ${s.variantes} súper` : ''
+    return `desde ${formatoPesos(s.precio_desde)}${porKg} en ${s.cadena_mas_barata}${enCuantos}`
+  }
+  return s.variantes > 1 ? `${s.variantes} variantes` : null
 }
 
 function MarcasInput({ value, onChange }) {
@@ -113,17 +132,28 @@ function MarcasInput({ value, onChange }) {
 
 
 /**
- * Input de nombre con autocomplete del SEPA.
- * Reutilizable tanto para agregar como para editar productos.
+ * Input de nombre con sugerencias. Reutilizable para agregar y para editar.
+ * 22/12: la primera opción es siempre lo escrito tal cual ("Cualquier leche"): sin
+ * elegir un producto, se compara la más barata de cada súper. Flechas para moverse,
+ * Enter para elegir o confirmar, Escape para cerrar.
  */
-function ProductoAutocompleteInput({ value, onChange, onSelectSuggestion, autoFocus = false, placeholder = 'Nombre del producto' }) {
+function ProductoAutocompleteInput({
+  value, onChange, onSelectSuggestion, onEnter, onEscape,
+  autoFocus = false, placeholder = 'Ej: leche, yerba Playadito, arroz 1 kg',
+}) {
   const [showSugg, setShowSugg] = useState(false)
+  const [activo, setActivo] = useState(-1)
+  // Al abrir la edición de un producto no se busca ni se abre la lista hasta que escriba.
+  const [tocado, setTocado] = useState(false)
   const wrapperRef = useRef(null)
-  const { suggestions, searching } = useProductSearch(value)
+  const { suggestions, searching } = useProductSearch(tocado ? value : '')
 
-  useEffect(() => {
-    if (suggestions.length > 0) setShowSugg(true)
-  }, [suggestions])
+  const texto = value.trim()
+  const opciones = texto.length >= 2
+    ? [{ generica: true, nombre: texto }, ...suggestions.filter(s => s.nombre.trim().toLowerCase() !== texto.toLowerCase())]
+    : []
+
+  useEffect(() => { setActivo(-1) }, [suggestions, value])
 
   useEffect(() => {
     const handler = (e) => {
@@ -135,9 +165,29 @@ function ProductoAutocompleteInput({ value, onChange, onSelectSuggestion, autoFo
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
-  const handleSelect = (nombre) => {
-    onSelectSuggestion(nombre)
+  const handleSelect = (opcion) => {
+    onSelectSuggestion(opcion.generica ? { nombre: opcion.nombre, generica: true } : opcion)
     setShowSugg(false)
+  }
+
+  const handleKeyDown = (e) => {
+    const abierta = showSugg && opciones.length > 0
+    if (e.key === 'ArrowDown' && opciones.length > 0) {
+      e.preventDefault()
+      setTocado(true)
+      setShowSugg(true)
+      setActivo(i => (i + 1) % opciones.length)
+    } else if (e.key === 'ArrowUp' && abierta) {
+      e.preventDefault()
+      setActivo(i => (i <= 0 ? opciones.length - 1 : i - 1))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (abierta && activo >= 0) handleSelect(opciones[activo])
+      else { setShowSugg(false); onEnter?.() }
+    } else if (e.key === 'Escape') {
+      if (abierta) { e.preventDefault(); setShowSugg(false) }
+      else onEscape?.()
+    }
   }
 
   return (
@@ -148,23 +198,42 @@ function ProductoAutocompleteInput({ value, onChange, onSelectSuggestion, autoFo
         value={value}
         autoComplete="off"
         autoFocus={autoFocus}
+        enterKeyHint="done"
         onChange={e => {
           onChange(e.target.value)
+          setTocado(true)
           setShowSugg(true)
         }}
-        onFocus={() => suggestions.length > 0 && setShowSugg(true)}
+        onFocus={() => tocado && setShowSugg(true)}
+        onKeyDown={handleKeyDown}
       />
       {searching && <span className="autocomplete-searching">🔍</span>}
-      {showSugg && suggestions.length > 0 && (
-        <ul className="autocomplete-list">
-          {suggestions.map((s, i) => (
-            <li key={i} className="autocomplete-item" onMouseDown={() => handleSelect(s.nombre)}>
-              <span className="autocomplete-nombre">{s.nombre}</span>
-              {s.variantes > 1 && (
-                <span className="autocomplete-variantes">{s.variantes} variantes</span>
-              )}
-            </li>
-          ))}
+      {showSugg && opciones.length > 0 && (
+        <ul className="autocomplete-list" role="listbox">
+          {opciones.map((s, i) => {
+            const detalle = s.generica
+              ? 'La más barata de cada súper, de cualquier marca'
+              : detalleSugerencia(s)
+            return (
+              <li
+                key={s.generica ? '__generica' : `${s.nombre}-${i}`}
+                role="option"
+                aria-selected={i === activo}
+                className={`autocomplete-item${s.generica ? ' autocomplete-item--generica' : ''}${i === activo ? ' autocomplete-item--activo' : ''}`}
+                onMouseDown={(e) => { e.preventDefault(); handleSelect(s) }}
+                onMouseEnter={() => setActivo(i)}
+              >
+                <span className="autocomplete-nombre">
+                  {s.generica ? <>Cualquier <strong>{s.nombre}</strong></> : s.nombre}
+                </span>
+                {detalle && <span className="autocomplete-variantes">{detalle}</span>}
+                {!s.generica && s.marca && <span className="autocomplete-marca">{s.marca}</span>}
+              </li>
+            )
+          })}
+          {searching && suggestions.length === 0 && (
+            <li className="autocomplete-item autocomplete-item--cargando">Buscando en los súper…</li>
+          )}
         </ul>
       )}
     </div>
@@ -176,7 +245,6 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   const [loading, setLoading] = useState(false)
   const [newItem, setNewItem] = useState(ITEM_VACIO)
   const [showAdd, setShowAdd] = useState(false)
-  const [showSuggestions, setShowSuggestions] = useState(false)
   const [showHistorial, setShowHistorial] = useState(false)
   const [nombreCanasta, setNombreCanasta] = useState('')
   const [unidadBloqueada, setUnidadBloqueada] = useState(false)
@@ -203,19 +271,16 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
         ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
       }))
       setUnidadBloqueada(!!unidadDetectada)
+      setEligioProducto(true)
       setAvisoEscaner(null)
     } catch {
       setAvisoEscaner('No pude buscar el código. Probá de nuevo o escribí el nombre.')
     }
   }, [])
 
-  const suggestionsRef = useRef(null)
-
-  const { suggestions, searching } = useProductSearch(newItem.nombre)
-
-  useEffect(() => {
-    if (suggestions.length > 0) setShowSuggestions(true)
-  }, [suggestions])
+  // 22/12: si eligió un producto puntual de las sugerencias. Sin elegir, lo escrito
+  // ("leche") se compara como genérico: la más barata de cada súper.
+  const [eligioProducto, setEligioProducto] = useState(false)
 
   useEffect(() => {
     if (canasta) {
@@ -229,20 +294,12 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     }
   }, [])
 
-  useEffect(() => {
-    const handler = (e) => {
-      if (suggestionsRef.current && !suggestionsRef.current.contains(e.target)) {
-        setShowSuggestions(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
   const [editingIdx, setEditingIdx] = useState(null)
   const [editItem, setEditItem] = useState(null)
 
+  // 22/12: se edita tocando el producto. Si había otro abierto, se guarda antes.
   const startEdit = (item) => {
+    if (editingIdx !== null && editItem?.nombre.trim()) saveEdit()
     setEditingIdx(item._idx)
     setEditItem({ ...item })
   }
@@ -254,10 +311,12 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
 
   const saveEdit = () => {
     if (!editItem.nombre.trim()) return
+    const nombre = editItem.nombre.trim()
     setItems(prev => prev.map((item, idx) =>
       idx === editingIdx ? {
         ...editItem,
-        palabras_clave: [editItem.nombre.toLowerCase()],
+        nombre,
+        palabras_clave: [nombre.toLowerCase()],
       } : item
     ))
     setEditingIdx(null)
@@ -273,29 +332,44 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   const removeItem = (i) => setItems(prev => prev.filter((_, idx) => idx !== i))
   const clearAll = () => setItems([])
 
-  const selectSuggestion = (nombre) => {
-    const unidadDetectada = detectarUnidad(nombre)
-    setNewItem(p => ({
+  // Una sugerencia elegida: el producto puntual (con su marca y su código de barras,
+  // como el escáner) o la opción genérica, que deja lo escrito tal cual.
+  const aplicarSugerencia = (p, s) => {
+    if (s.generica) return { ...p, nombre: s.nombre, ean: '' }
+    const unidadDetectada = detectarUnidad(s.nombre)
+    return {
       ...p,
-      nombre,
-      ean: '',
+      nombre: s.nombre,
+      ean: s.ean || '',
+      marcas_aceptadas: s.marca && !(p.marcas_aceptadas || []).length ? [s.marca] : (p.marcas_aceptadas || []),
       ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
-    }))
-    setUnidadBloqueada(!!unidadDetectada)
-    setShowSuggestions(false)
+    }
+  }
+
+  const selectSuggestion = (s) => {
+    setNewItem(p => aplicarSugerencia(p, s))
+    setEligioProducto(!s.generica)
+    setUnidadBloqueada(!s.generica && !!detectarUnidad(s.nombre))
+  }
+
+  const cerrarAlta = () => {
+    setNewItem(ITEM_VACIO)
+    setUnidadBloqueada(false)
+    setEligioProducto(false)
+    setAvisoEscaner(null)
+    setShowAdd(false)
   }
 
   const addItem = () => {
-    if (!newItem.nombre.trim()) return
+    const nombre = newItem.nombre.trim()
+    if (!nombre) return
     setItems(prev => [...prev, {
       ...newItem,
-      palabras_clave: [newItem.nombre.toLowerCase()],
+      nombre,
+      palabras_clave: [nombre.toLowerCase()],
       cantidad_texto: '',
     }])
-    setNewItem(ITEM_VACIO)
-    setUnidadBloqueada(false)
-    setAvisoEscaner(null)
-    setShowAdd(false)
+    cerrarAlta()
   }
 
   const resetDefault = () => {
@@ -372,15 +446,10 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
                     <ProductoAutocompleteInput
                       value={editItem.nombre}
                       autoFocus
-                      onChange={nombre => setEditItem(p => ({ ...p, nombre }))}
-                      onSelectSuggestion={nombre => {
-                        const unidadDetectada = detectarUnidad(nombre)
-                        setEditItem(p => ({
-                          ...p,
-                          nombre,
-                          ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
-                        }))
-                      }}
+                      onChange={nombre => setEditItem(p => ({ ...p, nombre, ean: '' }))}
+                      onSelectSuggestion={sug => setEditItem(p => aplicarSugerencia(p, sug))}
+                      onEnter={saveEdit}
+                      onEscape={cancelEdit}
                     />
                     <div className="add-row">
                       <input
@@ -390,6 +459,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
                         step={0.5}
                         value={editItem.cantidad}
                         onChange={e => setEditItem(p => ({ ...p, cantidad: +e.target.value }))}
+                        onKeyDown={e => { if (e.key === 'Enter') saveEdit() }}
                       />
                       <select
                         className="add-input add-input-sm"
@@ -404,27 +474,36 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
                       onChange={val => setEditItem(p => ({ ...p, marcas_aceptadas: val }))}
                     />
                     <div className="add-actions">
-                      <button className="btn-primary" onClick={saveEdit}>Guardar</button>
+                      <button className="btn-primary" onClick={saveEdit}>Listo</button>
                       <button className="btn-secondary" onClick={cancelEdit}>Cancelar</button>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <div className="basket-item-info">
-                      <span className="basket-item-name">{item.nombre}</span>
-                      {item.marcas_aceptadas?.length > 0 && (
+                    <button
+                      type="button"
+                      className="basket-item-info basket-item-info--editable"
+                      onClick={() => startEdit(item)}
+                      title="Tocá para cambiar el producto, la marca o la unidad"
+                    >
+                      <span className="basket-item-name">
+                        {item.nombre}
+                        <span className="basket-item-lapiz" aria-hidden="true">✎</span>
+                      </span>
+                      {item.marcas_aceptadas?.length > 0 ? (
                         <span className="basket-item-marcas">
                           {item.marcas_aceptadas.join(' · ')}
                         </span>
+                      ) : (
+                        <span className="basket-item-unit">la más barata de cualquier marca</span>
                       )}
                       <span className="basket-item-unit">{item.unidad}</span>
-                    </div>
+                    </button>
                     <div className="basket-item-controls">
-                      <button className="qty-btn" onClick={() => updateQty(item._idx, -1)}>−</button>
+                      <button className="qty-btn" onClick={() => updateQty(item._idx, -1)} aria-label="Uno menos">−</button>
                       <span className="qty-value">{item.cantidad}</span>
-                      <button className="qty-btn" onClick={() => updateQty(item._idx, 1)}>+</button>
-                      <button className="qty-btn" onClick={() => startEdit(item)} title="Editar producto">✎</button>
-                      <button className="remove-btn" onClick={() => removeItem(item._idx)}>✕</button>
+                      <button className="qty-btn" onClick={() => updateQty(item._idx, 1)} aria-label="Uno más">+</button>
+                      <button className="remove-btn" onClick={() => removeItem(item._idx)} aria-label="Quitar">✕</button>
                     </div>
                   </>
                 )}
@@ -445,13 +524,22 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
           )}
           <ProductoAutocompleteInput
             value={newItem.nombre}
+            autoFocus
             onChange={nombre => {
-              // Si cambia el nombre a mano, ya no es el producto escaneado.
+              // Si cambia el nombre a mano, ya no es el producto escaneado ni el elegido.
               setNewItem(p => ({ ...p, nombre, ean: '' }))
               setUnidadBloqueada(false)
+              setEligioProducto(false)
             }}
             onSelectSuggestion={selectSuggestion}
+            onEnter={addItem}
+            onEscape={cerrarAlta}
           />
+          {newItem.nombre.trim().length >= 2 && !eligioProducto && (
+            <p className="hint">
+              Si no elegís un producto, comparo la más barata de «{newItem.nombre.trim()}» en cada súper.
+            </p>
+          )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <label className="add-label">
@@ -497,7 +585,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
 
           <div className="add-actions">
             <button className="btn-primary" onClick={addItem}>Agregar</button>
-            <button className="btn-secondary" onClick={() => { setShowAdd(false); setNewItem(ITEM_VACIO); setUnidadBloqueada(false); setAvisoEscaner(null) }}>Cancelar</button>
+            <button className="btn-secondary" onClick={cerrarAlta}>Cancelar</button>
           </div>
         </div>
       ) : (

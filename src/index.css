@@ -942,6 +942,27 @@ body {
   font-weight: 500;
 }
 
+.autocomplete-item--activo { background: var(--verde-light); }
+.autocomplete-item--generica { border-bottom: 1px solid var(--border); }
+.autocomplete-item--generica .autocomplete-nombre strong { font-weight: 600; }
+.autocomplete-item--cargando { color: var(--text-3); font-size: 12px; cursor: default; }
+
+/* 22/12: el producto de la canasta se edita tocándolo */
+.basket-item-info--editable {
+  background: none;
+  border: none;
+  padding: 0.15rem 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.basket-item-info--editable:hover .basket-item-name,
+.basket-item-info--editable:focus-visible .basket-item-name { color: var(--verde); }
+.basket-item-lapiz { margin-left: 0.35rem; font-size: 0.75rem; color: var(--text-3); }
+
 /* Historial de canastas */
 .basket-historial-bar {
   padding: 8px 16px;

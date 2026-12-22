@@ -119,3 +119,16 @@ salir a buscar el bug.
 
 - `radioKm` arranca en 3 km (antes 5), ítem 2.1 del roadmap.
 - La pestaña del óptimo muestra `optimo.comparacion` del backend (`_comparar_con_un_solo_super`): si dividir la compra ahorra frente al mejor súper que tiene todo con tu promo, o si conviene comprar todo en uno. Solo se muestra cuando el óptimo usa más de un súper.
+
+## 22/12: sugerencias y edición de la canasta
+
+- `ProductoAutocompleteInput` (BasketScreen.jsx) muestra primero "Cualquier «lo escrito»" —la
+  opción genérica: sin elegir producto se compara la más barata de cada súper— y después las
+  sugerencias de `/api/buscar-productos`, que ahora vienen de las tiendas online cuando no hay
+  SEPA, con "desde $X en <súper> · está en N súper" y la marca. Flechas, Enter y Escape.
+  Elegir un producto puntual completa marca (si estaba vacía) y EAN, como el escáner.
+- Busca desde 3 letras, con 350 ms de espera, y descarta respuestas viejas. Antes la búsqueda
+  se pedía dos veces por tecla (el componente padre también llamaba a `useProductSearch`).
+- Enter en el nombre agrega el producto; Escape cierra el alta.
+- Ya no hay botón ✎ en cada fila: se edita tocando el producto, en el lugar. Enter guarda,
+  Escape cancela, y abrir otro producto guarda el que estaba abierto.
