@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BannerDatosViejos } from './CacheBanner'
 import { PrecioNormalizado } from './PrecioNormalizado'
 import './precio-normalizado.css'
+import MejorDia from './MejorDia'
 
 const CADENA_COLORS = {
   'Jumbo':      '#00843D',
@@ -195,7 +196,7 @@ function ShareButton({ url, className = 'back-btn', title = 'Compartir resultado
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function ResultsScreen({ results, location, radioKm, onBack, onEditBasket, onRecompare, canasta }) {
+export default function ResultsScreen({ results, location, radioKm, onBack, onEditBasket, onRecompare, canasta, tieneBancos }) {
   const [tab, setTab] = useState('fichas') // fichas | optimo
   const [expanded, setExpanded] = useState(null)
 
@@ -308,6 +309,9 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
           </span>
         </div>
       )}
+
+      {/* 22/12: qué día de la semana conviene con los bancos del usuario */}
+      <MejorDia mejorDia={results.mejor_dia} tieneBancos={tieneBancos} onElegirBancos={onRecompare} />
 
       <div className="tab-bar">
         <button

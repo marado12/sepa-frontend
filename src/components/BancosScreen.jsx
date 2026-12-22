@@ -124,10 +124,16 @@ export function calcularMejorPromo(total, todasPromos, dia, cadena) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar, onOmitir }) {
+export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar, onOmitir,
+                                      iniciales = [], soloEditar = false, onBorrar }) {
   const [bancos, setBancos] = useState([])
   const [loading, setLoading] = useState(true)
-  const [seleccion, setSeleccion] = useState({}) // { [banco_id]: Set<medios> }
+  // 22/12: arranca con los bancos guardados del usuario, si tiene.
+  const [seleccion, setSeleccion] = useState(() =>
+    Object.fromEntries(iniciales.map(b => [b.banco_id, new Set(b.medios || [])]))
+  ) // { [banco_id]: Set<medios> }
+  const [recordar, setRecordar] = useState(true)
+  const tieneGuardados = iniciales.length > 0
 
   const dia = diaSeleccionado ?? (new Date().getDay() === 0 ? 6 : new Date().getDay() - 1)
 
@@ -168,7 +174,7 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
       banco_id,
       medios: [...mediosSet],
     }))
-    onAplicar(bancosSeleccionados)
+    onAplicar(bancosSeleccionados, soloEditar || recordar)
   }
 
   const nSeleccionados = Object.keys(seleccion).length
@@ -183,8 +189,12 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
         <div className="bancos-header-top">
           <div className="bancos-icon-wrap">🏦</div>
           <div>
-            <h2 className="bancos-title">¿Con qué banco pagás?</h2>
-            <p className="bancos-subtitle">Aplicamos la mejor promo disponible — sin acumular</p>
+            <h2 className="bancos-title">{soloEditar ? 'Tus bancos y billeteras' : '¿Con qué banco pagás?'}</h2>
+            <p className="bancos-subtitle">
+              {soloEditar
+                ? 'Quedan guardados en este celular y se usan en cada comparación'
+                : 'Aplicamos la mejor promo disponible — sin acumular'}
+            </p>
           </div>
         </div>
       </div>
@@ -248,16 +258,29 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
             {' — '}usamos la mejor promo de cada cadena
           </p>
         )}
+        {!soloEditar && nSeleccionados > 0 && (
+          <label className="bancos-recordar">
+            <input type="checkbox" checked={recordar} onChange={e => setRecordar(e.target.checked)} />
+            {' '}Recordar mis bancos en este celular
+          </label>
+        )}
         <button
           className="btn-primary btn-aplicar"
           onClick={handleAplicar}
           disabled={nSeleccionados === 0}
         >
-          {nSeleccionados > 0 ? 'Ver resultados con reintegros' : 'Seleccioná al menos un banco'}
+          {nSeleccionados === 0
+            ? 'Seleccioná al menos un banco'
+            : soloEditar ? 'Guardar mis bancos' : 'Ver resultados con reintegros'}
         </button>
         <button className="btn-ghost btn-omitir" onClick={onOmitir}>
-          Omitir — ver resultados sin promos
+          {soloEditar || tieneGuardados ? 'Volver sin cambiar' : 'Omitir — ver resultados sin promos'}
         </button>
+        {tieneGuardados && onBorrar && (
+          <button className="btn-ghost btn-omitir" onClick={onBorrar}>
+            Borrar mis bancos guardados
+          </button>
+        )}
       </div>
     </div>
   )

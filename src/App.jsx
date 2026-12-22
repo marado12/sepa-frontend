@@ -6,6 +6,7 @@ import BasketScreen from './components/BasketScreen'
 import BancosScreen from './components/BancosScreen'
 import { useCacheStatus, API } from './useCacheStatus'
 import './index.css'
+import { leerMisBancos, guardarMisBancos } from './misBancos'
 
 posthog.init('phc_uEmS3FzSdncCKRCNPu82HChfR9mF77TKtPTThVVEuWt7', { api_host: 'https://eu.posthog.com' })
 
@@ -109,6 +110,11 @@ export default function App() {
   const [error, setError] = useState(null)
   // Datos crudos del /api/comparar antes de aplicar promos (para la pantalla de bancos)
   const [pendingCompareData, setPendingCompareData] = useState(null)
+  // 22/12: bancos guardados en este navegador. Si hay, la comparación los usa
+  // directo y la pantalla de bancos queda solo para cambiarlos.
+  const [misBancos, setMisBancos] = useState(leerMisBancos)
+  // A dónde vuelve la pantalla de bancos cuando se abre desde el inicio para editarlos.
+  const [bancosDesdeInicio, setBancosDesdeInicio] = useState(false)
 
   // Estado del caché SEPA. Vive acá y baja por props para que haya un solo
   // poller contra /api/status, sin importar en qué pantalla esté el usuario.
@@ -166,9 +172,9 @@ export default function App() {
       const body = {
         radio_km: radioKm,
         canasta: canasta || [],
-        // Sin promos ni bancos — se eligen en la siguiente pantalla
+        // Con bancos guardados van directo; si no, se eligen en la siguiente pantalla
         promos: [],
-        bancos_seleccionados: [],
+        bancos_seleccionados: misBancos,
         ...(diaSeleccionado !== null && { dia: diaSeleccionado }),
       }
       // Solo se compara cerca de la ubicación del usuario (ya no hay selector de provincia)
@@ -189,9 +195,20 @@ export default function App() {
       }
 
       const data = await res.json()
-      // Guardar resultado y pasar a pantalla de selección de bancos
-      setPendingCompareData({ data, body })
-      setScreen('bancos')
+      // Se guarda el pedido sin bancos: si después los cambia, se re-compara con los nuevos.
+      setPendingCompareData({ data, body: { ...body, bancos_seleccionados: [] } })
+      if (misBancos.length > 0) {
+        posthog.capture('comparacion_completada', {
+          ...metricasComparacion(data),
+          con_bancos: misBancos.length,
+          bancos_guardados: true,
+        })
+        setResults(data)
+        setScreen('results')
+      } else {
+        setBancosDesdeInicio(false)
+        setScreen('bancos')
+      }
     } catch (e) {
       clearInterval(interval)
       posthog.capture('comparacion_error', {
@@ -201,11 +218,16 @@ export default function App() {
       setError(e.message)
       setScreen('home')
     }
-  }, [API, radioKm, canasta, diaSeleccionado])
+  }, [API, radioKm, canasta, diaSeleccionado, misBancos])
 
   // ── Paso 2a: el usuario eligió bancos → re-comparar con promos ───────────
-  const handleAplicarBancos = useCallback(async (bancosSeleccionados) => {
-    if (!pendingCompareData) return
+  const handleAplicarBancos = useCallback(async (bancosSeleccionados, recordar = true) => {
+    if (recordar) {
+      guardarMisBancos(bancosSeleccionados)
+      setMisBancos(bancosSeleccionados)
+    }
+    // Abierta desde el inicio solo para editar: guardar y volver.
+    if (bancosDesdeInicio || !pendingCompareData) { setScreen('home'); return }
     const { body } = pendingCompareData
 
     setScreen('loading')
@@ -239,11 +261,13 @@ export default function App() {
       setError(e.message)
       setScreen('home')
     }
-  }, [API, pendingCompareData])
+  }, [API, pendingCompareData, bancosDesdeInicio])
 
   // ── Paso 2b: el usuario omite bancos → usar resultado sin promos ─────────
   const handleOmitirBancos = useCallback(() => {
-    if (!pendingCompareData) { setScreen('home'); return }
+    if (bancosDesdeInicio || !pendingCompareData) { setScreen('home'); return }
+    // Con bancos guardados, el resultado ya los trae: "volver" es volver a ese resultado.
+    if (misBancos.length > 0 && results) { setScreen('results'); return }
     const { data } = pendingCompareData
     posthog.capture('comparacion_completada', {
       ...metricasComparacion(data),
@@ -252,7 +276,7 @@ export default function App() {
     })
     setResults(data)
     setScreen('results')
-  }, [pendingCompareData])
+  }, [pendingCompareData, bancosDesdeInicio, misBancos, results])
 
   // Al guardar desde BasketScreen: actualiza estado + persiste en historial
   const handleSaveCanasta = useCallback((items, nombre) => {
@@ -280,15 +304,18 @@ export default function App() {
     // cadenas consultadas, incluidas las que no tienen ningún producto. Sin
     // filtrar, BancosScreen recibe cadenas vacías y ensancha la lista de promos
     // en silencio (las usa como query param en /api/promos).
-    const cadenasEncontradas = pendingCompareData?.data?.fichas
+    const cadenasEncontradas = bancosDesdeInicio ? [] : pendingCompareData?.data?.fichas
       ?.filter(f => f.n_disponibles > 0)
       .map(f => f.cadena) || []
     return (
       <BancosScreen
         cadenas={cadenasEncontradas}
         diaSeleccionado={diaSeleccionado}
+        iniciales={misBancos}
+        soloEditar={bancosDesdeInicio}
         onAplicar={handleAplicarBancos}
         onOmitir={handleOmitirBancos}
+        onBorrar={() => { guardarMisBancos([]); setMisBancos([]); setScreen('home') }}
       />
     )
   }
@@ -301,7 +328,8 @@ export default function App() {
         radioKm={radioKm}
         onBack={() => setScreen('home')}
         onEditBasket={() => setScreen('basket')}
-        onRecompare={() => setScreen('bancos')}
+        onRecompare={() => { setBancosDesdeInicio(false); setScreen('bancos') }}
+        tieneBancos={misBancos.length > 0}
       />
     )
   }
@@ -328,6 +356,8 @@ export default function App() {
       error={error}
       diaSeleccionado={diaSeleccionado}
       onDiaChange={setDiaSeleccionado}
+      misBancos={misBancos}
+      onEditarBancos={() => { setBancosDesdeInicio(true); setScreen('bancos') }}
     />
   )
 }
