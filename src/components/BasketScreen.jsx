@@ -26,8 +26,9 @@ const UNIDAD_PRODUCTO_PUNTUAL = 'unidad'
 // editar se pasa a unidades.
 const UNIDADES_CONTENIDO = ['kg', 'gramos', 'litro', 'ml']
 const TAMANIO_EN_NOMBRE = /\d\s*(kg|kilos?|g|gr|grs|gramos?|ml|cc|l|lt|lts|litros?)\b/i
+const esPuntual = (item) => !!item.ean || TAMANIO_EN_NOMBRE.test(item.nombre || '')
 function corregirUnidadPuntual(item) {
-  const puntual = !!item.ean || TAMANIO_EN_NOMBRE.test(item.nombre || '')
+  const puntual = esPuntual(item)
   return puntual && UNIDADES_CONTENIDO.includes(item.unidad)
     ? { ...item, unidad: UNIDAD_PRODUCTO_PUNTUAL }
     : item
@@ -333,6 +334,108 @@ function ProductoAutocompleteInput({
   )
 }
 
+// Una sugerencia elegida: el producto puntual (con su marca y su código de barras,
+// como el escáner) o la opción genérica, que deja lo escrito tal cual.
+function aplicarSugerencia(p, s) {
+  if (s.generica) return { ...p, nombre: s.nombre, ean: '' }
+  return {
+    ...p,
+    nombre: s.nombre,
+    ean: s.ean || '',
+    marcas_aceptadas: s.marca && !(p.marcas_aceptadas || []).length ? [s.marca] : (p.marcas_aceptadas || []),
+    unidad: UNIDAD_PRODUCTO_PUNTUAL,
+  }
+}
+
+/**
+ * 22/12: el mismo formulario para agregar y para editar un producto (antes el de editar
+ * era otro, sin rótulos, sin escáner y sin el candado de la unidad).
+ */
+function FormularioProducto({
+  className, item, setItem, bloqueada, setBloqueada, eligio, setEligio,
+  onSubmit, onCancel, submitLabel, onEscanear, avisoEscaner,
+}) {
+  return (
+    <div className={className}>
+      <label className="add-label">Producto</label>
+      <button className="btn-secondary btn-escanear" type="button" onClick={onEscanear}>
+        📷 Escanear código de barras
+      </button>
+      {avisoEscaner && <p className="escaner-aviso">{avisoEscaner}</p>}
+      <ProductoAutocompleteInput
+        value={item.nombre}
+        autoFocus
+        onChange={nombre => {
+          // Si cambia el nombre a mano, ya no es el producto escaneado ni el elegido.
+          setItem(p => ({ ...p, nombre, ean: '' }))
+          setBloqueada(false)
+          setEligio(false)
+        }}
+        onSelectSuggestion={s => {
+          setItem(p => aplicarSugerencia(p, s))
+          setEligio(!s.generica)
+          setBloqueada(!s.generica)
+        }}
+        onEnter={onSubmit}
+        onEscape={onCancel}
+      />
+      {item.nombre.trim().length >= 2 && !eligio && (
+        <p className="hint">
+          Si no elegís un producto, comparo la más barata de «{item.nombre.trim()}» en cada súper.
+        </p>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <label className="add-label">
+          Marca <span className="hint">(opcional — dejá vacío para la más barata de cualquier marca)</span>
+        </label>
+        <MarcasInput
+          value={item.marcas_aceptadas || []}
+          onChange={(val) => setItem(p => ({ ...p, marcas_aceptadas: val }))}
+        />
+      </div>
+
+      <label className="add-label">
+        Cantidad <span className="hint">(opcional — si no la cambiás, es 1)</span>
+      </label>
+      <div className="add-row">
+        <input
+          type="number"
+          className="add-input add-input-sm"
+          placeholder="Cant."
+          min={0.5}
+          step={0.5}
+          value={item.cantidad}
+          onChange={e => setItem(p => ({ ...p, cantidad: +e.target.value }))}
+          onKeyDown={e => { if (e.key === 'Enter') onSubmit() }}
+        />
+        <select
+          className={`add-input add-input-unidad${bloqueada ? ' input-locked' : ''}`}
+          value={item.unidad}
+          onChange={e => setItem(p => ({ ...p, unidad: e.target.value }))}
+          disabled={bloqueada}
+          title={bloqueada ? 'Es un producto puntual: se cuentan unidades (el tamaño ya está en el nombre). Tocá ✎ para cambiarla.' : ''}
+        >
+          {UNIDADES.map(u => <option key={u}>{u}</option>)}
+        </select>
+        {bloqueada && (
+          <button
+            className="btn-unlock"
+            type="button"
+            title="Editar unidad manualmente"
+            onClick={() => setBloqueada(false)}
+          >✎</button>
+        )}
+      </div>
+
+      <div className="add-actions">
+        <button className="btn-primary" onClick={onSubmit}>{submitLabel}</button>
+        <button className="btn-secondary" onClick={onCancel}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
 export default function BasketScreen({ cacheStatus, canasta, historial = [], onBack, onSave, fetchDefaultCanasta }) {
   const [items, setItems] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -342,10 +445,11 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   const [nombreCanasta, setNombreCanasta] = useState('')
   const [unidadBloqueada, setUnidadBloqueada] = useState(false)
   // 22/12: escáner de código de barras
+  // false, 'alta' o 'edit': a qué formulario va el producto escaneado
   const [escaneando, setEscaneando] = useState(false)
   const [avisoEscaner, setAvisoEscaner] = useState(null)
 
-  const alDetectar = useCallback(async (codigo) => {
+  const alDetectar = useCallback(async (codigo, modo) => {
     setEscaneando(false)
     setAvisoEscaner('Buscando el producto…')
     try {
@@ -355,15 +459,22 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
         return
       }
       const d = await r.json()
-      setNewItem(p => ({
+      const aplicar = p => ({
         ...p,
         nombre: d.nombre,
         ean: d.ean,
         marcas_aceptadas: d.marca ? [d.marca] : p.marcas_aceptadas,
         unidad: UNIDAD_PRODUCTO_PUNTUAL,
-      }))
-      setUnidadBloqueada(true)
-      setEligioProducto(true)
+      })
+      if (modo === 'edit') {
+        setEditItem(aplicar)
+        setEditBloqueada(true)
+        setEditEligio(true)
+      } else {
+        setNewItem(aplicar)
+        setUnidadBloqueada(true)
+        setEligioProducto(true)
+      }
       setAvisoEscaner(null)
     } catch {
       setAvisoEscaner('No pude buscar el código. Probá de nuevo o escribí el nombre.')
@@ -388,12 +499,19 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
 
   const [editingIdx, setEditingIdx] = useState(null)
   const [editItem, setEditItem] = useState(null)
+  const [editBloqueada, setEditBloqueada] = useState(false)
+  const [editEligio, setEditEligio] = useState(false)
 
   // 22/12: se edita tocando el producto. Si había otro abierto, se guarda antes.
   const startEdit = (item) => {
     if (editingIdx !== null && editItem?.nombre.trim()) saveEdit()
+    const corregido = corregirUnidadPuntual({ ...item })
+    const puntual = esPuntual(corregido)
     setEditingIdx(item._idx)
-    setEditItem(corregirUnidadPuntual({ ...item }))
+    setEditItem(corregido)
+    setEditEligio(puntual)
+    setEditBloqueada(puntual && corregido.unidad === UNIDAD_PRODUCTO_PUNTUAL)
+    setAvisoEscaner(null)
   }
 
   const cancelEdit = () => {
@@ -423,25 +541,6 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
 
   const removeItem = (i) => setItems(prev => prev.filter((_, idx) => idx !== i))
   const clearAll = () => setItems([])
-
-  // Una sugerencia elegida: el producto puntual (con su marca y su código de barras,
-  // como el escáner) o la opción genérica, que deja lo escrito tal cual.
-  const aplicarSugerencia = (p, s) => {
-    if (s.generica) return { ...p, nombre: s.nombre, ean: '' }
-    return {
-      ...p,
-      nombre: s.nombre,
-      ean: s.ean || '',
-      marcas_aceptadas: s.marca && !(p.marcas_aceptadas || []).length ? [s.marca] : (p.marcas_aceptadas || []),
-      unidad: UNIDAD_PRODUCTO_PUNTUAL,
-    }
-  }
-
-  const selectSuggestion = (s) => {
-    setNewItem(p => aplicarSugerencia(p, s))
-    setEligioProducto(!s.generica)
-    setUnidadBloqueada(!s.generica)
-  }
 
   const cerrarAlta = () => {
     setNewItem(ITEM_VACIO)
@@ -533,42 +632,20 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
         {itemsConIdx.map(item => (
               <div key={item._idx} className="basket-item">
                 {editingIdx === item._idx ? (
-                  <div className="basket-item-edit">
-                    <ProductoAutocompleteInput
-                      value={editItem.nombre}
-                      autoFocus
-                      onChange={nombre => setEditItem(p => ({ ...p, nombre, ean: '' }))}
-                      onSelectSuggestion={sug => setEditItem(p => aplicarSugerencia(p, sug))}
-                      onEnter={saveEdit}
-                      onEscape={cancelEdit}
-                    />
-                    <div className="add-row">
-                      <input
-                        type="number"
-                        className="add-input add-input-sm"
-                        min={0.5}
-                        step={0.5}
-                        value={editItem.cantidad}
-                        onChange={e => setEditItem(p => ({ ...p, cantidad: +e.target.value }))}
-                        onKeyDown={e => { if (e.key === 'Enter') saveEdit() }}
-                      />
-                      <select
-                        className="add-input add-input-sm"
-                        value={editItem.unidad}
-                        onChange={e => setEditItem(p => ({ ...p, unidad: e.target.value }))}
-                      >
-                        {UNIDADES.map(u => <option key={u}>{u}</option>)}
-                      </select>
-                    </div>
-                    <MarcasInput
-                      value={editItem.marcas_aceptadas || []}
-                      onChange={val => setEditItem(p => ({ ...p, marcas_aceptadas: val }))}
-                    />
-                    <div className="add-actions">
-                      <button className="btn-primary" onClick={saveEdit}>Listo</button>
-                      <button className="btn-secondary" onClick={cancelEdit}>Cancelar</button>
-                    </div>
-                  </div>
+                  <FormularioProducto
+                    className="basket-item-edit"
+                    item={editItem}
+                    setItem={setEditItem}
+                    bloqueada={editBloqueada}
+                    setBloqueada={setEditBloqueada}
+                    eligio={editEligio}
+                    setEligio={setEditEligio}
+                    onSubmit={saveEdit}
+                    onCancel={cancelEdit}
+                    submitLabel="Listo"
+                    onEscanear={() => { setAvisoEscaner(null); setEscaneando('edit') }}
+                    avisoEscaner={avisoEscaner}
+                  />
                 ) : (
                   <>
                     <button
@@ -603,86 +680,31 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
       </div>
 
       {showAdd ? (
-        <div className="add-item-form">
-          <label className="add-label">Producto</label>
-          <button className="btn-secondary btn-escanear" type="button"
-                  onClick={() => { setAvisoEscaner(null); setEscaneando(true) }}>
-            📷 Escanear código de barras
-          </button>
-          {avisoEscaner && <p className="escaner-aviso">{avisoEscaner}</p>}
-          {escaneando && (
-            <EscanerCodigo onDetectado={alDetectar} onCerrar={() => setEscaneando(false)} />
-          )}
-          <ProductoAutocompleteInput
-            value={newItem.nombre}
-            autoFocus
-            onChange={nombre => {
-              // Si cambia el nombre a mano, ya no es el producto escaneado ni el elegido.
-              setNewItem(p => ({ ...p, nombre, ean: '' }))
-              setUnidadBloqueada(false)
-              setEligioProducto(false)
-            }}
-            onSelectSuggestion={selectSuggestion}
-            onEnter={addItem}
-            onEscape={cerrarAlta}
-          />
-          {newItem.nombre.trim().length >= 2 && !eligioProducto && (
-            <p className="hint">
-              Si no elegís un producto, comparo la más barata de «{newItem.nombre.trim()}» en cada súper.
-            </p>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <label className="add-label">
-              Marca <span className="hint">(opcional — dejá vacío para la más barata de cualquier marca)</span>
-            </label>
-            <MarcasInput
-              value={newItem.marcas_aceptadas}
-              onChange={(val) => setNewItem(p => ({ ...p, marcas_aceptadas: val }))}
-            />
-          </div>
-
-          <label className="add-label">
-            Cantidad <span className="hint">(opcional — si no la cambiás, es 1)</span>
-          </label>
-          <div className="add-row">
-            <input
-              type="number"
-              className="add-input add-input-sm"
-              placeholder="Cant."
-              min={0.5}
-              step={0.5}
-              value={newItem.cantidad}
-              onChange={e => setNewItem(p => ({ ...p, cantidad: +e.target.value }))}
-            />
-            <select
-              className={`add-input add-input-sm${unidadBloqueada ? ' input-locked' : ''}`}
-              value={newItem.unidad}
-              onChange={e => setNewItem(p => ({ ...p, unidad: e.target.value }))}
-              disabled={unidadBloqueada}
-              title={unidadBloqueada ? 'Es un producto puntual: se cuentan unidades (el tamaño ya está en el nombre). Tocá ✎ para cambiarla.' : ''}
-            >
-              {UNIDADES.map(u => <option key={u}>{u}</option>)}
-            </select>
-            {unidadBloqueada && (
-              <button
-                className="btn-unlock"
-                type="button"
-                title="Editar unidad manualmente"
-                onClick={() => setUnidadBloqueada(false)}
-              >✎</button>
-            )}
-          </div>
-
-          <div className="add-actions">
-            <button className="btn-primary" onClick={addItem}>Agregar</button>
-            <button className="btn-secondary" onClick={cerrarAlta}>Cancelar</button>
-          </div>
-        </div>
+        <FormularioProducto
+          className="add-item-form"
+          item={newItem}
+          setItem={setNewItem}
+          bloqueada={unidadBloqueada}
+          setBloqueada={setUnidadBloqueada}
+          eligio={eligioProducto}
+          setEligio={setEligioProducto}
+          onSubmit={addItem}
+          onCancel={cerrarAlta}
+          submitLabel="Agregar"
+          onEscanear={() => { setAvisoEscaner(null); setEscaneando('alta') }}
+          avisoEscaner={avisoEscaner}
+        />
       ) : (
         <button className="btn-add-item" onClick={() => setShowAdd(true)}>
           + Agregar producto
         </button>
+      )}
+
+      {escaneando && (
+        <EscanerCodigo
+          onDetectado={codigo => alDetectar(codigo, escaneando)}
+          onCerrar={() => setEscaneando(false)}
+        />
       )}
 
       <div className="basket-footer">
