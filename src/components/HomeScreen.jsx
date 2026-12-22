@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import CacheBanner from './CacheBanner'
 import { API, fechaCorta } from '../useCacheStatus'
+import { mejorPctPorDia } from '../misBancos'
 
 function mensajeErrorUbicacion(err) {
   // 1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
@@ -38,6 +39,24 @@ function useDias() {
 }
 
 /**
+ * 22/12: debajo de cada día iba la cantidad de promos de TODOS los bancos, un
+ * número que no decía nada. Ahora va el mejor descuento de los bancos guardados
+ * del usuario, y nada si no guardó bancos.
+ */
+function useMejorPctPorDia(misBancos) {
+  const [catalogo, setCatalogo] = useState([])
+  const hayBancos = misBancos.length > 0
+  useEffect(() => {
+    if (!hayBancos) return
+    fetch(`${API}/api/bancos`)
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
+      .then(d => setCatalogo(d.bancos || []))
+      .catch(err => console.warn('[useMejorPctPorDia] fetch falló:', err))
+  }, [hayBancos])
+  return hayBancos ? mejorPctPorDia(catalogo, misBancos) : {}
+}
+
+/**
  * Antes el footer decía "Precios actualizados al día de hoy", hardcodeado —
  * falso cada vez que la descarga del SEPA fallaba. Ahora refleja el estado real.
  */
@@ -56,11 +75,13 @@ function leyendaDatos(estado) {
   return 'Precios sin cargar'
 }
 
-export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onCompare, onEditBasket, error, diaSeleccionado, onDiaChange }) {
+export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onCompare, onEditBasket, error, diaSeleccionado, onDiaChange,
+                                    misBancos = [], onEditarBancos }) {
   const [geoError, setGeoError] = useState(null)
   const [loadingGeo, setLoadingGeo] = useState(false)
 
   const dias = useDias()
+  const pctPorDia = useMejorPctPorDia(misBancos)
 
   // Solo se compara cerca de la ubicación del usuario. Si el navegador no la da,
   // se explica por qué y el mismo botón sirve para reintentar.
@@ -130,16 +151,31 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
                   key={d.dia + d.fecha}
                   className={`dia-btn${diaSeleccionado === d.dia ? ' dia-btn-active' : ''}`}
                   onClick={() => onDiaChange(d.dia)}
-                  title={d.promos.length > 0 ? `Promos: ${d.promos.join(', ')}` : 'Sin promos especiales'}
+                  title={pctPorDia[d.dia] ? `Hasta ${pctPorDia[d.dia]}% con tus bancos` : undefined}
                 >
                   <span className="dia-btn-label">{d.label}</span>
                   <span className="dia-btn-fecha">{d.fecha}</span>
-                  {d.promos.length > 0 && <span className="dia-btn-promo">🏷 {d.promos.length}</span>}
+                  {pctPorDia[d.dia] > 0 && <span className="dia-btn-promo">hasta {pctPorDia[d.dia]}%</span>}
                 </button>
               ))}
             </div>
           </div>
         )}
+
+        <div className="mis-bancos">
+          {misBancos.length > 0 ? (
+            <>
+              <span className="mis-bancos-texto">
+                Tus bancos: {misBancos.map(b => b.banco_id).join(', ')}
+              </span>
+              <button className="mis-bancos-link" onClick={onEditarBancos}>Cambiar</button>
+            </>
+          ) : (
+            <button className="mis-bancos-link" onClick={onEditarBancos}>
+              🏦 Elegí tus bancos para ver tus descuentos de cada día
+            </button>
+          )}
+        </div>
 
         <div className="divider" />
 
