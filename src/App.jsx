@@ -8,6 +8,7 @@ import './index.css'
 import { leerMisBancos, guardarMisBancos, CUALQUIER_DIA } from './misBancos'
 import { leerMiLista, guardarMiLista, copiaEjemplo } from './miLista'
 import { registrar } from './metricas'
+import PrivacidadScreen from './components/PrivacidadScreen'
 
 const STORAGE_KEY = 'sepa_canasta_historial'
 const MAX_HISTORIAL = 5
@@ -99,7 +100,10 @@ function metricasComparacion(data) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [screen, setScreen] = useState('home') // home | loading | bancos | results | basket
+  // 22/12: el link directo .../#privacidad abre la política de privacidad
+  const [screen, setScreen] = useState(() =>
+    window.location.hash === '#privacidad' ? 'privacidad' : 'home'
+  ) // home | loading | bancos | results | basket | privacidad
   const [location, setLocation] = useState(null)
   const [radioKm, setRadioKm] = useState(3)
   // 22/12: null = todavía no armó su lista (se usa el ejemplo de 3 productos)
@@ -310,6 +314,19 @@ export default function App() {
     registrar('escaneo_agregado')
   }, [])
 
+  if (screen === 'privacidad') {
+    return (
+      <PrivacidadScreen
+        onBack={() => {
+          if (window.location.hash === '#privacidad') {
+            history.replaceState(null, '', window.location.pathname + window.location.search)
+          }
+          setScreen('home')
+        }}
+      />
+    )
+  }
+
   if (screen === 'basket') {
     return (
       <BasketScreen
@@ -382,6 +399,7 @@ export default function App() {
       tieneLista={!!canasta}
       cantidadLista={canasta?.length || 0}
       onAgregarALista={handleAgregarALista}
+      onPrivacidad={() => setScreen('privacidad')}
       error={error}
       diaSeleccionado={diaSeleccionado}
       onDiaChange={setDiaSeleccionado}

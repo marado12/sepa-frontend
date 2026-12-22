@@ -68,7 +68,7 @@ function leyendaDatos(estado) {
 
 export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onCompare, onEditBasket, error, diaSeleccionado, onDiaChange,
                                     misBancos = [], onEditarBancos, tieneLista = false,
-                                    cantidadLista = 0, onAgregarALista }) {
+                                    cantidadLista = 0, onAgregarALista, onPrivacidad }) {
   const [geoError, setGeoError] = useState(null)
   const [loadingGeo, setLoadingGeo] = useState(false)
   const [escaneando, setEscaneando] = useState(false)
@@ -206,6 +206,15 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
       <footer className="home-footer">
         <p>Datos: <strong>precios online</strong> · se consultan al comparar</p>
         <p>{leyendaDatos(cacheStatus)}</p>
+        <p>
+          <a
+            className="link-privacidad"
+            href="#privacidad"
+            onClick={e => { e.preventDefault(); onPrivacidad?.() }}
+          >
+            Privacidad
+          </a>
+        </p>
       </footer>
     </div>
   )

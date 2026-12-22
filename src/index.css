@@ -1884,3 +1884,10 @@ body {
 /* 22/12: feriados en que cierran los súper */
 .dia-btn-cerrado { opacity: 0.45; cursor: not-allowed; }
 .dia-btn-cerrado-txt { font-size: 0.65rem; color: var(--text-2); }
+
+/* Política de privacidad (22/12) */
+.link-privacidad { color: var(--text-2); text-decoration: underline; }
+.privacidad-texto { padding: 0.5rem 1.25rem 2rem; font-size: 0.92rem; line-height: 1.55; }
+.privacidad-texto h3 { font-size: 1rem; margin: 1.25rem 0 0.35rem; }
+.privacidad-texto p { margin: 0 0 0.5rem; }
+.privacidad-fecha { color: var(--text-3); font-size: 0.8rem; margin-top: 1.25rem !important; }
