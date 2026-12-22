@@ -445,6 +445,9 @@ const BANCOS_FALLBACK = [
   _fb('Banco Ciudad', 'Banco Ciudad', ['debito', 'credito'], _T, true, 'Promos de MODO'),
   _fb('Banco Credicoop', 'Banco Credicoop', ['debito', 'credito'], ['cabal', ..._T], true, 'Promos de MODO'),
   _fb('Banco Supervielle', 'Banco Supervielle', ['debito', 'credito'], _T, true, 'Promos de MODO'),
+  _fb('Banco Hipotecario', 'Banco Hipotecario', ['debito', 'credito'], _T, true, 'Promos de MODO'),
+  _fb('Banco Comafi', 'Banco Comafi', ['debito', 'credito'], _T, true, 'Promos de MODO'),
+  _fb('Tarjeta Cencosud', 'Tarjeta Cencosud', ['credito'], ['mastercard'], false, ''),
   _fb('Banco Patagonia', 'Banco Patagonia', ['debito', 'credito'], [..._T, 'amex'], false, ''),
   _fb('Carrefour Banco', 'Carrefour Banco', ['credito', 'cuenta'], ['mastercard'], false, ''),
   // ── Billeteras virtuales ───────────────────────────────────────────────────
@@ -452,4 +455,5 @@ const BANCOS_FALLBACK = [
   _fb('Personal Pay', 'Personal Pay', ['cuenta'], [], false, '', true),
   _fb('Naranja X', 'Naranja X', ['cuenta', 'credito'], _T, false, '', true),
   _fb('Ualá', 'Ualá', ['cuenta'], [], false, '', true),
+  _fb('Brubank', 'Brubank', ['cuenta', 'debito'], ['visa'], false, '', true),
 ]
