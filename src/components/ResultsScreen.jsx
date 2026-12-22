@@ -280,6 +280,15 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
         </div>
       )}
 
+      {/* 22/12: si las promos cargadas a mano vencieron, decirlo. Sin esto la app
+          dejaba de descontar y parecía que ningún banco tenía promos. */}
+      {results.promos_estado?.vencidas && (
+        <div className="fichas-aviso">
+          <span className="fichas-aviso-icono">ⓘ</span>
+          <span className="fichas-aviso-texto">{results.promos_estado.aviso}</span>
+        </div>
+      )}
+
       {/* Lo que NINGUNA cadena tiene sale del divisor: no es mérito ni demérito
           de nadie. Va nombrado arriba de todo para que el "3 de 4" de las fichas
           no se lea como que se perdieron productos por el camino. */}
