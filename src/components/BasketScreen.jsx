@@ -16,14 +16,10 @@ const ITEM_VACIO = {
   ean: '',
 }
 
-function detectarUnidad(desc) {
-  const d = desc.toLowerCase()
-  if (/\d\s*(kg|kilo)/.test(d))            return 'kg'
-  if (/\d\s*(g|gr|gramos?)\b/.test(d))     return 'gramos'
-  if (/\d\s*(ml|cc)\b/.test(d))            return 'ml'
-  if (/\d\s*(l|lt|lts|litros?)\b/.test(d)) return 'litro'
-  return null
-}
+// 22/12: un producto puntual ya trae su tamaño en el nombre ("Tomate Perita Arcor 400 Gr").
+// Antes se tomaba esa unidad del nombre y quedaba "2 gramos", que el backend lee como
+// 2 g pedidos. Para un producto puntual se piden envases: la unidad es "unidad".
+const UNIDAD_PRODUCTO_PUNTUAL = 'unidad'
 
 // 22/12 (segunda vuelta): caché en memoria de lo ya buscado. Mientras llega la respuesta de
 // un texto nuevo ("fideos t"), se muestran al instante las sugerencias de un texto anterior
@@ -347,15 +343,14 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
         return
       }
       const d = await r.json()
-      const unidadDetectada = detectarUnidad(d.nombre)
       setNewItem(p => ({
         ...p,
         nombre: d.nombre,
         ean: d.ean,
         marcas_aceptadas: d.marca ? [d.marca] : p.marcas_aceptadas,
-        ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
+        unidad: UNIDAD_PRODUCTO_PUNTUAL,
       }))
-      setUnidadBloqueada(!!unidadDetectada)
+      setUnidadBloqueada(true)
       setEligioProducto(true)
       setAvisoEscaner(null)
     } catch {
@@ -421,20 +416,19 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   // como el escáner) o la opción genérica, que deja lo escrito tal cual.
   const aplicarSugerencia = (p, s) => {
     if (s.generica) return { ...p, nombre: s.nombre, ean: '' }
-    const unidadDetectada = detectarUnidad(s.nombre)
     return {
       ...p,
       nombre: s.nombre,
       ean: s.ean || '',
       marcas_aceptadas: s.marca && !(p.marcas_aceptadas || []).length ? [s.marca] : (p.marcas_aceptadas || []),
-      ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
+      unidad: UNIDAD_PRODUCTO_PUNTUAL,
     }
   }
 
   const selectSuggestion = (s) => {
     setNewItem(p => aplicarSugerencia(p, s))
     setEligioProducto(!s.generica)
-    setUnidadBloqueada(!s.generica && !!detectarUnidad(s.nombre))
+    setUnidadBloqueada(!s.generica)
   }
 
   const cerrarAlta = () => {
@@ -654,7 +648,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
               value={newItem.unidad}
               onChange={e => setNewItem(p => ({ ...p, unidad: e.target.value }))}
               disabled={unidadBloqueada}
-              title={unidadBloqueada ? 'Unidad tomada del nombre del producto. Tocá ✎ para cambiarla.' : ''}
+              title={unidadBloqueada ? 'Es un producto puntual: se cuentan unidades (el tamaño ya está en el nombre). Tocá ✎ para cambiarla.' : ''}
             >
               {UNIDADES.map(u => <option key={u}>{u}</option>)}
             </select>
