@@ -1785,6 +1785,11 @@ body {
 .insignia--xs { font-size: 0.55rem; padding: 2px 4px; border-radius: 4px; }
 .insignia--sm { font-size: 0.65rem; padding: 3px 6px; margin-right: 0.35rem; }
 .insignia--lg { font-size: 0.72rem; width: 44px; height: 36px; border-radius: 8px; }
+/* 22/12 (4ta vuelta): miniatura oficial de cada banco (favicon de su sitio) */
+.banco-logo { flex-shrink: 0; object-fit: contain; background: #fff; border-radius: 6px; }
+.banco-logo--xs { width: 16px; height: 16px; border-radius: 3px; }
+.banco-logo--sm { width: 20px; height: 20px; margin-right: 0.35rem; }
+.banco-logo--lg { width: 36px; height: 36px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
 .mis-bancos-item { display: inline-flex; align-items: center; gap: 0.25rem; }
 .mejor-dia-cadena, .sug-super { display: inline-flex; align-items: center; gap: 0.25rem; }
 
