@@ -240,9 +240,7 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
   const optimoItemsOk = optimo?.items?.filter(i => i.ok) || []
   const nSupersOptimo = Object.keys(optimo?.cadenas_usadas || {}).length
 
-  const loc = location?.provincia
-    ? `${location.provincia}`
-    : `${radioKm}km a la redonda`
+  const loc = `${radioKm}km a la redonda`
 
   // URL para compartir la vista completa de resultados (toda la página actual)
   const urlResultadosCompletos = window.location.href
@@ -416,7 +414,7 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
       )}
 
       <div className="results-footer">
-        <button className="btn-ghost" onClick={onEditBasket}>✏ Editar canasta</button>
+        <button className="btn-ghost" onClick={onEditBasket}>✏ Editar lista de supermercado</button>
         <p className="results-meta">
           {n_precios?.toLocaleString('es-AR')} precios procesados en {elapsed_s}s
         </p>

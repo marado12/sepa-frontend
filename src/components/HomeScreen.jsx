@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react'
 import CacheBanner from './CacheBanner'
 import { API, fechaCorta } from '../useCacheStatus'
 
-const PROVINCIAS = [
-  'Buenos Aires','CABA','Córdoba','Santa Fe','Mendoza','Tucumán',
-  'Entre Ríos','Salta','Misiones','Chaco','Corrientes',
-  'Santiago del Estero','San Juan','Jujuy','Río Negro','Neuquén',
-  'Formosa','Chubut','San Luis','Catamarca','La Rioja',
-  'La Pampa','Santa Cruz','Tierra del Fuego',
-]
+function mensajeErrorUbicacion(err) {
+  // 1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
+  if (err?.code === 1)
+    return 'Para comparar necesitamos tu ubicación. Habilitala para este sitio en tu navegador (el candado al lado de la dirección) y tocá Reintentar.'
+  if (err?.code === 3)
+    return 'Tardó mucho en obtener tu ubicación. Tocá Reintentar.'
+  return 'No se pudo obtener tu ubicación. Revisá que el GPS esté prendido y tocá Reintentar.'
+}
 
 function _diasFallback() {
   const NOMBRES = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']
@@ -58,15 +59,14 @@ function leyendaDatos(estado) {
 export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onCompare, onEditBasket, error, diaSeleccionado, onDiaChange }) {
   const [geoError, setGeoError] = useState(null)
   const [loadingGeo, setLoadingGeo] = useState(false)
-  const [showManual, setShowManual] = useState(false)
-  const [provincia, setProvincia] = useState('')
 
   const dias = useDias()
 
+  // Solo se compara cerca de la ubicación del usuario. Si el navegador no la da,
+  // se explica por qué y el mismo botón sirve para reintentar.
   const handleGeo = () => {
     if (!navigator.geolocation) {
-      setGeoError('Tu navegador no soporta geolocalización')
-      setShowManual(true)
+      setGeoError('Tu navegador no permite compartir la ubicación. Probá desde otro navegador o desde el celular.')
       return
     }
     setLoadingGeo(true)
@@ -76,18 +76,12 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
         setLoadingGeo(false)
         onCompare({ lat: pos.coords.latitude, lon: pos.coords.longitude })
       },
-      () => {
+      (err) => {
         setLoadingGeo(false)
-        setGeoError('No se pudo obtener tu ubicación. Elegí tu provincia manualmente.')
-        setShowManual(true)
+        setGeoError(mensajeErrorUbicacion(err))
       },
       { timeout: 10000 }
     )
-  }
-
-  const handleManual = () => {
-    if (!provincia) return
-    onCompare({ provincia })
   }
 
   return (
@@ -108,25 +102,9 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
         <button className="btn-primary btn-geo" onClick={handleGeo} disabled={loadingGeo}>
           {loadingGeo
             ? <><span className="btn-spinner" /> Obteniendo ubicación...</>
-            : <><span className="icon-loc">◎</span> Comparar cerca mío</>
+            : <><span className="icon-loc">◎</span> {geoError ? 'Reintentar con mi ubicación' : 'Comparar cerca mío'}</>
           }
         </button>
-
-        <button className="btn-secondary" onClick={() => setShowManual(v => !v)}>
-          Elegir provincia manualmente
-        </button>
-
-        {showManual && (
-          <div className="manual-section">
-            <select className="provincia-select" value={provincia} onChange={e => setProvincia(e.target.value)}>
-              <option value="">— Seleccioná tu provincia —</option>
-              {PROVINCIAS.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
-            <button className="btn-primary" onClick={handleManual} disabled={!provincia}>
-              Comparar en {provincia || '...'}
-            </button>
-          </div>
-        )}
 
         <div className="radio-section">
           <div className="radio-header">
@@ -166,7 +144,7 @@ export default function HomeScreen({ cacheStatus, radioKm, onRadioChange, onComp
         <div className="divider" />
 
         <button className="btn-ghost" onClick={onEditBasket}>
-          ✏ Editar canasta (20 productos)
+          ✏ Editar lista de supermercado
         </button>
       </main>
 
