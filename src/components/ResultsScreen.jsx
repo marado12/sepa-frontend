@@ -196,7 +196,7 @@ function ShareButton({ url, className = 'back-btn', title = 'Compartir resultado
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function ResultsScreen({ results, location, radioKm, onBack, onEditBasket, onRecompare, canasta, tieneBancos }) {
+export default function ResultsScreen({ results, location, radioKm, onBack, onEditBasket, onRecompare, canasta, tieneBancos, tieneLista }) {
   const [tab, setTab] = useState('fichas') // fichas | optimo
   const [expanded, setExpanded] = useState(null)
 
@@ -418,7 +418,7 @@ export default function ResultsScreen({ results, location, radioKm, onBack, onEd
       )}
 
       <div className="results-footer">
-        <button className="btn-ghost" onClick={onEditBasket}>✏ Editar lista de supermercado</button>
+        <button className="btn-ghost" onClick={onEditBasket}>{tieneLista ? '✏ Editar lista de supermercado' : '+ Crear lista de supermercado'}</button>
         <p className="results-meta">
           {n_precios?.toLocaleString('es-AR')} precios procesados en {elapsed_s}s
         </p>
