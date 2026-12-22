@@ -157,6 +157,57 @@ function FilaSugerencia({ s }) {
   )
 }
 
+function MarcasInput({ value, onChange }) {
+  const inputRef = useRef(null)
+
+  const addMarca = (raw) => {
+    const val = raw.trim()
+    if (val && !value.includes(val)) onChange([...value, val])
+  }
+
+  const removeMarca = (i) => onChange(value.filter((_, j) => j !== i))
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault()
+      addMarca(e.target.value)
+      e.target.value = ''
+    } else if (e.key === 'Backspace' && e.target.value === '' && value.length > 0) {
+      removeMarca(value.length - 1)
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div className="chips-input" onClick={() => inputRef.current?.focus()}>
+        {value.map((m, i) => (
+          <span key={i} className="chip">
+            {m}
+            <button type="button" onClick={() => removeMarca(i)}>×</button>
+          </span>
+        ))}
+        <input
+          ref={inputRef}
+          type="text"
+          placeholder={value.length === 0 ? 'Ej: La Serenísima — Enter para agregar' : 'Agregar otra…'}
+          onKeyDown={handleKeyDown}
+          onBlur={(e) => {
+            if (e.target.value.trim()) {
+              addMarca(e.target.value)
+              e.target.value = ''
+            }
+          }}
+        />
+      </div>
+      {value.length > 0 && (
+        <p className="hint-warning">
+          Se priorizan estas marcas. Si un súper no tiene ninguna, puede mostrar otra.
+        </p>
+      )}
+    </div>
+  )
+}
+
 /**
  * Input de nombre con sugerencias. Reutilizable para agregar y para editar.
  * 22/12: la primera opción es siempre lo escrito tal cual ("Cualquier leche"): sin
