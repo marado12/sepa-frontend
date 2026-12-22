@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { CantidadPackSelector, PrecioNormalizado } from "./PrecioNormalizado";
 import "./precio-normalizado.css";
 import CacheBanner from './CacheBanner'
 import { API } from '../useCacheStatus'
+import EscanerCodigo from './EscanerCodigo'
 
 const UNIDADES = ['unidad', 'kg', 'gramos', 'litro', 'ml', 'pack']
 
@@ -12,6 +13,7 @@ const ITEM_VACIO = {
   unidad: 'unidad',
   categoria: 'Otro',
   marcas_aceptadas: [],
+  ean: '',
 }
 
 function detectarUnidad(desc) {
@@ -178,6 +180,34 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
   const [showHistorial, setShowHistorial] = useState(false)
   const [nombreCanasta, setNombreCanasta] = useState('')
   const [unidadBloqueada, setUnidadBloqueada] = useState(false)
+  // 22/12: escáner de código de barras
+  const [escaneando, setEscaneando] = useState(false)
+  const [avisoEscaner, setAvisoEscaner] = useState(null)
+
+  const alDetectar = useCallback(async (codigo) => {
+    setEscaneando(false)
+    setAvisoEscaner('Buscando el producto…')
+    try {
+      const r = await fetch(`${API}/api/producto-por-ean?ean=${encodeURIComponent(codigo)}`)
+      if (!r.ok) {
+        setAvisoEscaner('No encontré ese código en los supermercados. Escribí el nombre del producto.')
+        return
+      }
+      const d = await r.json()
+      const unidadDetectada = detectarUnidad(d.nombre)
+      setNewItem(p => ({
+        ...p,
+        nombre: d.nombre,
+        ean: d.ean,
+        marcas_aceptadas: d.marca ? [d.marca] : p.marcas_aceptadas,
+        ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
+      }))
+      setUnidadBloqueada(!!unidadDetectada)
+      setAvisoEscaner(null)
+    } catch {
+      setAvisoEscaner('No pude buscar el código. Probá de nuevo o escribí el nombre.')
+    }
+  }, [])
 
   const suggestionsRef = useRef(null)
 
@@ -248,6 +278,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     setNewItem(p => ({
       ...p,
       nombre,
+      ean: '',
       ...(unidadDetectada ? { unidad: unidadDetectada } : {}),
     }))
     setUnidadBloqueada(!!unidadDetectada)
@@ -263,6 +294,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     }])
     setNewItem(ITEM_VACIO)
     setUnidadBloqueada(false)
+    setAvisoEscaner(null)
     setShowAdd(false)
   }
 
@@ -403,10 +435,19 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
       {showAdd ? (
         <div className="add-item-form">
           <label className="add-label">Producto</label>
+          <button className="btn-secondary btn-escanear" type="button"
+                  onClick={() => { setAvisoEscaner(null); setEscaneando(true) }}>
+            📷 Escanear código de barras
+          </button>
+          {avisoEscaner && <p className="escaner-aviso">{avisoEscaner}</p>}
+          {escaneando && (
+            <EscanerCodigo onDetectado={alDetectar} onCerrar={() => setEscaneando(false)} />
+          )}
           <ProductoAutocompleteInput
             value={newItem.nombre}
             onChange={nombre => {
-              setNewItem(p => ({ ...p, nombre }))
+              // Si cambia el nombre a mano, ya no es el producto escaneado.
+              setNewItem(p => ({ ...p, nombre, ean: '' }))
               setUnidadBloqueada(false)
             }}
             onSelectSuggestion={selectSuggestion}
@@ -456,7 +497,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
 
           <div className="add-actions">
             <button className="btn-primary" onClick={addItem}>Agregar</button>
-            <button className="btn-secondary" onClick={() => { setShowAdd(false); setNewItem(ITEM_VACIO); setUnidadBloqueada(false) }}>Cancelar</button>
+            <button className="btn-secondary" onClick={() => { setShowAdd(false); setNewItem(ITEM_VACIO); setUnidadBloqueada(false); setAvisoEscaner(null) }}>Cancelar</button>
           </div>
         </div>
       ) : (
