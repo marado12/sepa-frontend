@@ -291,12 +291,9 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
     )
   }
 
-  const byCategory = items.reduce((acc, item, idx) => {
-    const cat = item.categoria || 'Otro'
-    if (!acc[cat]) acc[cat] = []
-    acc[cat].push({ ...item, _idx: idx })
-    return acc
-  }, {})
+  // 22/12 (roadmap 2.4): sin categorías en la interfaz. Los productos nuevos caían
+  // todos en "Otro". El campo `categoria` sigue en los datos; solo no se muestra.
+  const itemsConIdx = items.map((item, idx) => ({ ...item, _idx: idx }))
 
   return (
     <div className="basket-screen">
@@ -336,10 +333,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
       </div>
 
       <div className="basket-list">
-        {Object.entries(byCategory).map(([cat, catItems]) => (
-          <div key={cat} className="basket-category">
-            <div className="basket-cat-header">{cat}</div>
-            {catItems.map(item => (
+        {itemsConIdx.map(item => (
               <div key={item._idx} className="basket-item">
                 {editingIdx === item._idx ? (
                   <div className="basket-item-edit">
@@ -403,13 +397,12 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
                   </>
                 )}
               </div>
-            ))}
-          </div>
         ))}
       </div>
 
       {showAdd ? (
         <div className="add-item-form">
+          <label className="add-label">Producto</label>
           <ProductoAutocompleteInput
             value={newItem.nombre}
             onChange={nombre => {
@@ -421,7 +414,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <label className="add-label">
-              Marcas <span className="hint">(opcional — dejá vacío para la más barata de cualquier marca)</span>
+              Marca <span className="hint">(opcional — dejá vacío para la más barata de cualquier marca)</span>
             </label>
             <MarcasInput
               value={newItem.marcas_aceptadas}
@@ -429,6 +422,9 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
             />
           </div>
 
+          <label className="add-label">
+            Cantidad <span className="hint">(opcional — si no la cambiás, es 1)</span>
+          </label>
           <div className="add-row">
             <input
               type="number"
@@ -444,7 +440,7 @@ export default function BasketScreen({ cacheStatus, canasta, historial = [], onB
               value={newItem.unidad}
               onChange={e => setNewItem(p => ({ ...p, unidad: e.target.value }))}
               disabled={unidadBloqueada}
-              title={unidadBloqueada ? 'Unidad detectada automáticamente desde SEPA' : ''}
+              title={unidadBloqueada ? 'Unidad tomada del nombre del producto. Tocá ✎ para cambiarla.' : ''}
             >
               {UNIDADES.map(u => <option key={u}>{u}</option>)}
             </select>
