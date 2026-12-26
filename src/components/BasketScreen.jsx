@@ -41,6 +41,23 @@ function corregirUnidadPuntual(item) {
 // un texto nuevo ("fideos t"), se muestran al instante las sugerencias de un texto anterior
 // ("fideos") que contengan todas las palabras escritas.
 const cacheSugerencias = new Map()
+// 26/12: también se guardan las respuestas parciales (algún súper no llegó a tiempo). No
+// evitan volver a preguntar, pero sirven para filtrar al instante mientras se sigue tipeando:
+// antes, con una respuesta parcial, la letra siguiente dejaba la lista vacía hasta que
+// llegaba la próxima respuesta.
+const parcialesSugerencias = new Map()
+// 26/12: un mismo texto no se pide dos veces a la vez (dos campos abiertos, o volver a
+// tipear lo mismo mientras la primera respuesta está en camino).
+const pedidosEnCurso = new Map()
+
+function pedirSugerencias(q, qn, forzar) {
+  if (!forzar && pedidosEnCurso.has(qn)) return pedidosEnCurso.get(qn)
+  const promesa = fetch(`${API}/api/buscar-productos?q=${encodeURIComponent(q)}&limite=10`)
+    .then(res => res.json())
+    .finally(() => { if (pedidosEnCurso.get(qn) === promesa) pedidosEnCurso.delete(qn) })
+  pedidosEnCurso.set(qn, promesa)
+  return promesa
+}
 
 const normalizarTexto = (t) =>
   t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
@@ -48,13 +65,16 @@ const normalizarTexto = (t) =>
 function sugerenciasLocales(q) {
   const qn = normalizarTexto(q)
   if (cacheSugerencias.has(qn)) return cacheSugerencias.get(qn)
+  if (parcialesSugerencias.has(qn)) return parcialesSugerencias.get(qn)
   const palabras = qn.split(' ').filter(p => p.length > 1)
   let mejor = null
-  for (const clave of cacheSugerencias.keys()) {
-    if (qn.startsWith(clave) && (!mejor || clave.length > mejor.length)) mejor = clave
+  for (const mapa of [cacheSugerencias, parcialesSugerencias]) {
+    for (const clave of mapa.keys()) {
+      if (qn.startsWith(clave) && (!mejor || clave.length > mejor.clave.length)) mejor = { clave, mapa }
+    }
   }
   if (!mejor) return null
-  return cacheSugerencias.get(mejor).filter(s => {
+  return mejor.mapa.get(mejor.clave).filter(s => {
     const nombre = normalizarTexto(`${s.nombre} ${s.marca || ''}`)
     return palabras.every(p => nombre.includes(p))
   })
@@ -93,13 +113,17 @@ function useProductSearch(query) {
       // una respuesta vieja no pisa a la nueva.
       setSearching(true)
       try {
-        const res = await fetch(`${API}/api/buscar-productos?q=${encodeURIComponent(q)}&limite=10`)
-        const data = await res.json()
-        if (pedido !== pedidoRef.current) return
+        const data = await pedirSugerencias(q, qn, reintento)
         const lista = (data.sugerencias || []).map(s =>
           typeof s === 'string' ? { nombre: s, variantes: null } : s
         )
-        if (data.completo !== false) cacheSugerencias.set(qn, lista)
+        if (data.completo !== false) {
+          cacheSugerencias.set(qn, lista)
+          parcialesSugerencias.delete(qn)
+        } else if (lista.length) {
+          parcialesSugerencias.set(qn, lista)
+        }
+        if (pedido !== pedidoRef.current) return
         setSuggestions(lista)
         // Métricas: qué se busca y si aparece algo. Una vez por búsqueda (no en el reintento).
         if (!reintento) registrar('busqueda_producto', { texto: textoBuscado(q), n_sugerencias: lista.length })
@@ -186,7 +210,9 @@ function ProductoAutocompleteInput({
   // Al abrir la edición de un producto no se busca ni se abre la lista hasta que escriba.
   const [tocado, setTocado] = useState(false)
   const wrapperRef = useRef(null)
-  const { suggestions, searching } = useProductSearch(tocado ? value : '')
+  // 26/12: solo se busca con la lista abierta. Antes, al elegir una sugerencia, el campo
+  // quedaba con el nombre completo y se disparaba una búsqueda más que nadie miraba.
+  const { suggestions, searching } = useProductSearch(tocado && showSugg ? value : '')
 
   const texto = value.trim()
   const opciones = texto.length >= 2
