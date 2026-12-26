@@ -194,6 +194,10 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
           <p className="bancos-empty">No hay promos disponibles para las cadenas de tu zona.</p>
         ) : (
           <>
+            <p className="bancos-guia">
+              <span className="medio-chip-caja" aria-hidden="true">✓</span>
+              {' '}Marcá <strong>Débito</strong>, <strong>Crédito</strong> o <strong>Dinero en cuenta</strong> en cada banco o billetera que tengas.
+            </p>
             {bancosTradicionales.length > 0 && (
               <>
                 <p className="bancos-section-label">Bancos</p>
@@ -275,12 +279,46 @@ export default function BancosScreen({ cadenas = [], diaSeleccionado, onAplicar,
   )
 }
 
+// 26/12: resumen corto de cada promo para la tarjeta del banco.
+const PROMOS_RESUMEN = 3
+const fmtPesos = n => '$' + new Intl.NumberFormat('es-AR').format(n)
+const esDeHoy = (p, dia) => !p.dias_semana?.length || p.dias_semana.includes(dia)
+const textoDescuento = p =>
+  p.cuotas_sin_interes > 0 && p.descuento_pct === 0 ? `${p.cuotas_sin_interes} cuotas s/i` : `${p.descuento_pct}%`
+
+function resumenPromo(p, dia) {
+  const donde = p.cadenas_aplica?.length > 0 ? p.cadenas_aplica.join(', ') : 'todas las cadenas'
+  const cuando = !p.dias_semana?.length ? 'todos los días'
+    : esDeHoy(p, dia) ? 'hoy' : p.dias_semana.map(d => DIA_LABELS[d]).join('/')
+  return [`en ${donde}`, cuando, p.tope_reintegro > 0 ? `tope ${fmtPesos(p.tope_reintegro)}` : '',
+          p.via === 'modo' ? 'con MODO' : ''].filter(Boolean).join(' · ')
+}
+
+/** Si la promo se puede usar con los medios, marcas y MODO que marcó. Sin datos, no se descarta. */
+function sirveConLoMarcado(p, medios, marcas, usaModo) {
+  if (p.via === 'modo' && !usaModo) return false
+  const mediosPromo = (p.medios || []).map(normalizarMedio)
+  if (mediosPromo.length && medios.size && !mediosPromo.some(m => medios.has(m))) return false
+  if (p.marcas?.length) {
+    const elegidas = mediosPromo.filter(m => medios.has(m)).flatMap(m => marcas[m] || [])
+    if (elegidas.length && !p.marcas.some(mc => elegidas.includes(mc))) return false
+  }
+  return true
+}
+
 // ── BancoCard ─────────────────────────────────────────────────────────────────
 
 function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggleBanco, onToggleMedio, onActivarConMedio,
                      marcas = {}, onMarca, usaModo = true, onToggleModo }) {
   const marcasBanco = banco.marcas || []
   const tienePromoHoy = banco.tiene_promo_hoy
+  const [verDetalle, setVerDetalle] = useState(false)
+
+  // 26/12: solo las promos que sirven con lo marcado (medio, marca y MODO), hoy primero.
+  const promosVisibles = (banco.todas_promos || [])
+    .filter(p => p.descuento_pct > 0 || p.cuotas_sin_interes > 0)
+    .filter(p => sirveConLoMarcado(p, mediosSeleccionados, marcas, usaModo))
+    .sort((a, b) => (esDeHoy(b, dia) - esDeHoy(a, dia)) || (b.descuento_pct - a.descuento_pct))
 
   // Calcular la mejor promo hoy para previsualización
   const mejorPromoHoy = banco.todas_promos
@@ -316,6 +354,8 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
 
       {banco.nota && <p className="banco-nota">{banco.nota}</p>}
 
+      {/* 26/12: probando con gente, nadie se daba cuenta de que había que tocar Débito o
+          Crédito. Ahora cada opción se ve como una casilla para marcar, con una guía arriba de la lista. */}
       <div className="banco-medios">
         {banco.medios.map(medio => {
           const info = MEDIO_LABELS[medio] || { label: medio, icon: '💳' }
@@ -323,14 +363,17 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
           return (
             <button
               key={medio}
-              className={`medio-chip${activo ? ' medio-chip-active' : ''}`}
+              type="button"
+              role="checkbox"
+              aria-checked={activo}
+              className={`medio-chip medio-chip-casilla${activo ? ' medio-chip-active' : ''}`}
               onClick={e => {
                 e.stopPropagation()
                 if (!estaSeleccionado) onActivarConMedio(medio)
                 else onToggleMedio(medio)
               }}
             >
-              <span>{info.icon}</span>
+              <span className="medio-chip-caja" aria-hidden="true">{activo ? '✓' : ''}</span>
               <span>{info.label}</span>
             </button>
           )
@@ -367,12 +410,21 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
         </label>
       )}
 
-      {estaSeleccionado && banco.todas_promos && banco.todas_promos.length > 0 && (
-        <div className="banco-promos">
-          <p className="banco-promos-title">Promos disponibles <span className="banco-promos-hint">(se aplica la mejor)</span></p>
-          {banco.todas_promos
-            .filter(p => p.descuento_pct > 0 || p.cuotas_sin_interes > 0)
-            .sort((a, b) => b.descuento_pct - a.descuento_pct)
+      {estaSeleccionado && promosVisibles.length > 0 && (
+        <div className="banco-promos" onClick={e => e.stopPropagation()}>
+          {/* 26/12: antes se listaban todas las promos con todo el detalle y la gente se
+              perdía. Ahora: solo las que sirven con lo que marcó, las de hoy primero, las 3
+              mejores en una línea cada una. El detalle completo queda a un toque. */}
+          <p className="banco-promos-title">
+            Tus promos con {banco.label} <span className="banco-promos-hint">(se aplica la mejor)</span>
+          </p>
+          {!verDetalle && promosVisibles.slice(0, PROMOS_RESUMEN).map((p, i) => (
+            <div key={i} className={`promo-linea${esDeHoy(p, dia) ? ' promo-linea-hoy' : ''}`}>
+              <strong className="promo-linea-pct">{textoDescuento(p)}</strong>
+              <span>{resumenPromo(p, dia)}</span>
+            </div>
+          ))}
+          {verDetalle && promosVisibles
             .map((p, i) => {
               const esHoy = !p.dias_semana || p.dias_semana.length === 0 || p.dias_semana.includes(dia)
               return (
@@ -419,6 +471,13 @@ function BancoCard({ banco, dia, estaSeleccionado, mediosSeleccionados, onToggle
                 </div>
               )
             })}
+          <button type="button" className="promo-ver-mas" onClick={() => setVerDetalle(v => !v)}>
+            {verDetalle
+              ? 'Ver menos'
+              : promosVisibles.length > PROMOS_RESUMEN
+                ? `Ver las ${promosVisibles.length} promos con detalle`
+                : 'Ver detalle (topes, cómo pagar, letra chica)'}
+          </button>
         </div>
       )}
     </div>

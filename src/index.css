@@ -1442,6 +1442,79 @@ body {
   color: white;
 }
 
+/* 26/12: los medios se ven como casillas para marcar, con una guía arriba */
+.bancos-guia {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: var(--verde-light);
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.bancos-guia .medio-chip-caja {
+  flex-shrink: 0;
+  color: var(--verde);
+}
+
+.medio-chip-casilla {
+  padding: 0.45rem 0.85rem 0.45rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+.medio-chip-caja {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.medio-chip-active .medio-chip-caja {
+  background: white;
+  color: var(--verde);
+  border-color: white;
+}
+
+/* 26/12: resumen corto de promos (una línea por promo) */
+.promo-linea {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  font-size: 0.82rem;
+  color: var(--text-2);
+  line-height: 1.35;
+}
+
+.promo-linea-pct {
+  min-width: 2.6rem;
+  color: var(--text);
+}
+
+.promo-linea-hoy .promo-linea-pct {
+  color: var(--verde);
+}
+
+.promo-ver-mas {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0.2rem 0;
+  font-family: inherit;
+  font-size: 0.8rem;
+  color: var(--verde);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* ── Pills de promos ── */
 
 .banco-promos {
